@@ -85,3 +85,36 @@ class BuocLamSach(ABC):
     def __repr__(self) -> str:
         """Bieu dien ngan gon, vi du 'BuocLoaiTrung()'"""
         return f"{self.ten}()"
+
+class BuocLoaiTrung(BuocLamSach):
+    """Cat khoang trang, doi chuoi rong thanh thieu, roi loai dong trung (giu dong dau)"""
+
+    @staticmethod
+    def chuan_bi_khoa(df: pd.DataFrame) -> pd.DataFrame:
+        """Tao ban sao ma cac cot chuoi da cat khoang trang, chuoi rong thanh thieu
+        Dung de phat hien trung lap va de dem thieu/sai kieu
+        Tham so: df: bang du lieu
+        Tra ve: Bang moi cung chi so dong, cac cot chuoi da duoc chuan bi"""
+        khoa = df.copy()
+        for cot in khoa.columns:
+            if not (pd.api.types.is_object_dtype(khoa[cot])
+                    or pd.api.types.is_string_dtype(khoa[cot])):
+                continue
+            chuoi = khoa[cot].astype("string").str.strip()
+            rong = chuoi.isna() | chuoi.eq("")
+            moi = chuoi.astype(object)
+            moi[rong.to_numpy()] = np.nan
+            khoa[cot] = moi
+        return khoa
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Loai cac dong trung lap hoan toan, giu ban ghi dau tien
+        Tham so: df: bang du lieu
+        Tra ve: Bang da cat khoang trang va khong con dong trung, giu nguyen chi so"""
+        vao = len(df)
+        khoa = self.chuan_bi_khoa(df)
+        ket = khoa.loc[~khoa.duplicated()]
+        self._ghi(vao, len(ket), 
+                  "loai dong trung lap hoan toan sau khi cat khoang trang; giu ban ghi dau "
+                  "vi ban sao khong them thong tin, giu ca se tinh mot quan sat nhieu lan")
+        return ket
