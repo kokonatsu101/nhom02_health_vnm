@@ -26,6 +26,15 @@ COT_GIA_TRI_CHUOI_WHO = "gia_tri_chuoi_who"
 COT_CAN_DUOI_WHO = "can_duoi_who"
 COT_CAN_TREN_WHO = "can_tren_who"
 
+COT_CO_DONG_THOI = "co_dong_thoi"
+COT_GIA_TRI = (COT_GIA_TRI_SO_WHO, COT_GIA_TRI_GBD)
+NHOM_COT_WHO = (COT_GIA_TRI_SO_WHO, COT_CAN_DUOI_WHO, COT_CAN_TREN_WHO)
+NHOM_COT_GBD = (COT_GIA_TRI_GBD, COT_CAN_DUOI_GBD, COT_CAN_TREN_GBD)
+COT_BAT_BUOC = (COT_NAM, COT_GIOI_TINH, COT_NHOM_BENH, COT_MA_CHI_SO_WHO, COT_TEN_CHIEU,
+                COT_GIA_TRI_SO_WHO, COT_GIA_TRI_GBD)
+COT_KHONG_DUOC_TOAN_THIEU = (COT_NAM, COT_GIA_TRI_SO_WHO, COT_GIA_TRI_GBD)
+KIEU_DICH = {COT_NAM: "int", **{cot: "float" for cot in NHOM_COT_WHO + NHOM_COT_GBD}}
+
 class BuocLamSach(ABC):
     """Giao dien chung cua mot buoc lam sach
     Moi buoc lo MOT khuyet tat: nhan DataFrame, tra ve DataFrame moi, khong sua dau vao,
@@ -117,4 +126,106 @@ class BuocLoaiTrung(BuocLamSach):
         self._ghi(vao, len(ket), 
                   "loai dong trung lap hoan toan sau khi cat khoang trang; giu ban ghi dau "
                   "vi ban sao khong them thong tin, giu ca se tinh mot quan sat nhieu lan")
+        return ket
+
+class BuocChuanHoaKieu(BuocLamSach):
+    """Ep nam sang so nguyen, cac cot do luong sang so thuc; trich so tu chuoi"""
+
+    @staticmethod
+    def lay_so_tu_chuoi(chuoi: pd.Series) -> pd.Series:
+        """Lay so o dau chuoi
+        Cat phan truoc dau "[" (bo khoang bat dinh), bo dau cach thuong va 
+        dau cach khong ngat (dau ngan nghin cua WHO) roi doc thanh so
+        Tham so: chuoi: cot chuoi can doc
+        Tra ve: Cot float64 cung chi so; chuoi khong phai so thi la thieu
+        """
+        phan_dau = chuoi.astype("string").str.split("[", n=1).str[0]
+        gon = phan_dau.str.replace("\u00a0", "", regex=False).str.replace(" ", "", regex=False)
+        return pd.to_numeric(gon, errors="coerce").astype("float64")
+
+    @staticmethod
+    def chuyen_so(serie: pd.Series) -> pd.Series:
+        """Chuyen mot cot sang so thuc; o khong doc duoc thanh thieu
+        Cot da la so thi doi kieu; cot chuoi thi doc bang lay_so_tu_chuoi
+        Tham so: serie: cot can chuyen (so hoac chuoi)
+        Tra ve: cot float64 cung chi so: gia tri vo han duoc coi la thieu"""
+        if pd.api.types.is_numeric_dtype(serie):
+            so = serie.astype("Float64").astype("float64")
+        else:
+            so = BuocChuanHoaKieu.lay_so_tu_chuoi(serie.astype("string").str.strip())
+        return so.where(np.isfinite(so))
+
+    @staticmethod
+    def chuyen_cot(serie: pd.Series, kieu: str) -> pd.Series:
+        """Chuyen mot cot sang kieu_dich
+        Tham so:
+            serie: cot can chuyen
+            kieu: "int" (tra ve Int64, so thap phan bi coi la sai kieu) hoac "float
+        Tra ve: Cot moi cung chi so; o khong chuyen duoc la thieu"""
+        so = BuocChuanHoaKieu.chuyen_so(serie)
+        if kieu == "int":
+            return so.where(so == so.round()).astype("Int64")
+        return so
+
+    @staticmethod
+    def dem_o_sai(goc: pd.Series, moi: pd.Series) -> int:
+        """Dem o co gia tri nhung khong chuyen duoc sang kieu dich
+        Tham so:
+            goc: cot truoc khi chuyen (da cat khoang trang)
+            moi: cot sau khi chuyen bang chuyen_cot
+        Tra ve: So o sai kieu"""
+        return int((goc.notna() & moi.isna()).sum())
+
+    @staticmethod
+    def trich_tu_chuoi(so: pd.Series, chuoi: pd.Series) -> pd.Series:
+        """Trich so tu cot chuoi cho cac dong ma cot so bi thieu
+        Dung cho WHO: Numeric (gia_tri_so_who) thieu nhung Value (gia_tri_chuoi_who)
+        van la mot con so viet dang chuoi. Chuoi nhu "Yes", "10 to 50" khong duoc trich
+        Tham so: 
+            so: cot so da chuyen (gia_tri_so_who)
+            chuoi: cot chuoi tuong ung (gia_tri_chuoi_who)
+        Tra ve: Cot float64 cung chi so: gia tri trich duoc, hoac thieu o cac dong con lai"""
+        ket = pd.Series(np.nan, index=so.index, dtype="float64")
+        can = so.isna() & chuoi.notna()
+        if can.any():
+            ket[can] = BuocChuanHoaKieu.lay_so_tu_chuoi(chuoi[can].astype("string").str.strip())
+        return ket
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Ep kieu cac cot, trich so tu gia_tri_chuoi_who, loai dong khong doc duoc nam
+        Tham so: df: bang da loai trung
+        Tra ve: bang moi: nam la int64, cac cot do luong la float64
+        Ngoai le:
+            ThieuCotError: khi thieu cot trong COT_KHONG_DUOC_TOAN_THIEU
+            CotRongError: khi mot cot trong COT_KHONG_DUOC_TOAN_THIEU toan thieu"""
+        self._yeu_cau_cot(df, COT_KHONG_DUOC_TOAN_THIEU)
+        vao = len(df)
+        ket = df.copy()
+        chi_tiet = []
+        for cot, kieu in KIEU_DICH.items():
+            if cot not in ket.columns:
+                continue
+            moi = self.chuyen_cot(ket[cot], kieu)
+            so_sai = self.dem_o_sai(ket[cot], moi)
+            if so_sai:
+                chi_tiet.append(f"{cot}: {so_sai} o sai kieu '{kieu}' -> thieu")
+            ket[cot] = moi
+        if COT_GIA_TRI_CHUOI_WHO in ket.columns:
+            cuu = self.trich_tu_chuoi(ket[COT_GIA_TRI_SO_WHO], ket[COT_GIA_TRI_CHUOI_WHO])
+            if cuu.notna().any():
+                chi_tiet.append(f"{COT_GIA_TRI_SO_WHO}: trich {int(cuu.notna().sum())} so"
+                                f"tu {COT_GIA_TRI_CHUOI_WHO} tu chuoi")
+            ket[COT_GIA_TRI_SO_WHO] = ket[COT_GIA_TRI_SO_WHO].fillna(cuu)
+        for cot in COT_KHONG_DUOC_TOAN_THIEU:
+            if ket[cot].isna().all():
+                raise CotRongError(cot)
+        khong_co_nam = int(ket[COT_NAM].isna().sum())
+        ket = ket.loc[ket[COT_NAM].notna()].copy()
+        ket[COT_NAM] = ket[COT_NAM].astype("int64")
+        if khong_co_nam:
+            chi_tiet.append(f"loai {khong_co_nam} dong khong doc duoc nam")
+        self._ghi(vao, len(ket),
+                  "ep kieu, trich so tu chuoi; dong khong doc duoc nam bi loai vi khong "
+                  "dat duoc vao truc thoi gian. Chi tiet: "
+                  + "; ".join(chi_tiet or ["khong co o sai kieu"]))
         return ket
