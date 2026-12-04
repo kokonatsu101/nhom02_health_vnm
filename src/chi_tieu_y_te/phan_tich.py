@@ -10,18 +10,22 @@ import pandas as pd
 @dataclass(frozen=True)
 class ThamSoPhanTich:
     """Tham so cua khau phan tich,  doc tu muc ``phan_tich`` trong cau_hinh.yaml"""
-    cot_nam:                 str
-    cot_gioi_tinh:           str
-    cot_nhom_benh:           str
-    cot_tuoi_tho:            str
-    cot_chi_te_cong_thuc:    str
-    cot_daly_chuan_hoa_tuoi: str
-    cot_chi_so_gia:          str | None
-    nhom_benh_tong:          str | None
-    ds_gioi_tinh:           tuple[str,...]
-    phan_vi_tang_it:     float
-    sai_so_mau_so:       float
-    so_chu_so_lam_tron:  int
+    cot_nam: str
+    cot_gioi_tinh: str
+    cot_nhom_benh: str
+    cot_tuoi_tho: str
+    cot_chi_cong: str
+    cot_daly: str
+    cot_chi_so_gia: str | None
+    nam_goc_gia: str | None
+    nhom_benh_tong: str
+    ds_gioi_tinh: tuple[str, ...]
+    nam_loai_tru: tuple[int, ...]
+    cac_giai_doan: tuple[tuple[int, int], ...]
+    phan_vi_tuoi_tho_tang_it: float
+    phan_vi_daily_giam_it: float
+    sai_so_mau_so: float
+    so_chu_so_lam_tron: int
 
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: CauHinh) -> "ThamSoPhanTich":
