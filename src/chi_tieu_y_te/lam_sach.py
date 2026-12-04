@@ -229,3 +229,64 @@ class BuocChuanHoaKieu(BuocLamSach):
                   "dat duoc vao truc thoi gian. Chi tiet: "
                   + "; ".join(chi_tiet or ["khong co o sai kieu"]))
         return ket
+
+class BuocXuLyThieu(BuocLamSach):
+    """Xu ly gia tri thieu tung cot theo quy tac rieng"""
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Loai dong khong co so do nao; giu nguyen o thieu o cac cot con lai
+        Tham so: df: bang da ep kieu
+        Tra ve: Bang moi da xu ly thieu
+        Ngoai le: ThieuCotError: khi thieu cot gia tri"""
+        raise NotImplemented
+
+class BuocDongBoGioiTinh(BuocLamSach):
+    """Dien gioi_tinh cho dong WHO tu ten_chieu khi ten_chieu la 1 nhan gioi tinh"""
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chep ten_chieu sang gioi_tinh o dong WHO co chieu la gioi tinh
+        Mot ten_chieu duoc coi la gioi tinh neu no nam o trong quy tac chuan hoa
+        cua cot gioi_tinh trong cau hinh (VD: "Both sexes", "Male", "Female")
+        Cac chieu khac (Total, Rural, nhom tuoi) khong bi chep. Nhan duoc chuan hoa o buoc sau
+        Tham so: df: bang da xu ly thieu
+        Tra ve: bang moi co gioi_tinh duoc bo sung cho cac dong WHO phan theo gioi
+        Ngoai le: ThieuCotError: khi thieu cot gioi_tinh hoac ten_chieu"""
+        raise NotImplemented
+
+class BuocChuanHoaDanhMuc(BuocLamSach):
+    """Thong nhat nhan danh muc (gioi tinh, nhom benh) theo quy tac trong cau hinh"""
+
+    @staticmethod
+    def tao_bang_tra(quy_tac: dict[str, str]) -> dict[str, str]:
+        """Doi khoa cua bang quy tac sang chu thuong, bo khoang trang de tra khong phan biet
+        Tham so: quy_tac: bang {gia_tri_goc: gia_tri_chuan} cua mot cot
+        Tra ve: Bang tra moi voi khoa da casefold va strip"""
+        raise NotImplemented
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Doi nhan cac cot co quy tac; nhan chua co quy tac duoc giu va ghi nhat ky
+        Tham so: df: bang da xu ly thieu
+        Tra ve: bang moi voi cac nhan da chuan hoa"""
+        raise NotImplemented
+
+class BuocLocMocNam(BuocLamSach):
+    """Giu cac dong trong khoang nam cua cau hinh (moc_nam), loai phan con lai"""
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Loai dong co nam nam ngoai khoang [tu, den] cua cau_hinh.moc_nam
+        Tham so: df: bang da chuan hoa danh muc, co cot nam
+        Tra ve: Bang moi chi con cac nam trong khoang
+        Ngoai le: ThieuCotError: khi df khong co cot nam"""
+        raise NotImplemented
+
+class BuocDoiChieuKhoa(BuocLamSach):
+    """Doi chieu khoa nam giua 2 nguon, gan co nhung khong loai dong khong khop"""
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Them cot co_dong_thoi: True neu nam do co so do o ca WHO va GBD
+        Dong WHO la dong co gia_tri-so_who, dong GBD la dong co gia_tri_gbd
+        Nam chi co o mot nguon van duoc giu (de phan tich quyet dinh), nhung bi ghi nhat ky de
+        khong bo im lang khoa khong khop
+        Tham so: df: bang da loc moc nam
+        Tra ve: Bang moi co them cot co_dong_thoi
+        Ngoai le: ThieuCotError: khi df khong co cot nam hoac cot gia tri"""
