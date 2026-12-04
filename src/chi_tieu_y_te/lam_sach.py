@@ -233,12 +233,33 @@ class BuocChuanHoaKieu(BuocLamSach):
 class BuocXuLyThieu(BuocLamSach):
     """Xu ly gia tri thieu tung cot theo quy tac rieng"""
 
+    LY_DO_LOAI = ("dong khong co so do o ca 2 cot gia tri thi khong dung duoc cho phan tich; khong noi suy vi se tao so lieu khong co that")
+    COT_GIU = {
+        COT_CAN_DUOI_WHO: "khoang bat dinh khong phai chi so nao cung cong bo",
+        COT_CAN_TREN_WHO: "khoang bat dinh khong phai chi so nao cung cong bo",
+        COT_CAN_DUOI_GBD: "khoang bat dinh khong phai chi so nao cung cong bo",
+        COT_CAN_TREN_GBD: "khoang bat dinh khong phai chi so nao cung cong bo",
+        COT_GIA_TRI_CHUOI_WHO: "chi la ban chu cua gia_tri_so_who, thieu thi khong anh huong",
+        COT_GIOI_TINH: "chi so cap quoc gia (vd chi tieu y te) khong chia theo gioi",
+        COT_NHOM_BENH: "chi du lieu benh tat cua GBD moi co nhom benh",
+    }
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Loai dong khong co so do nao; giu nguyen o thieu o cac cot con lai
         Tham so: df: bang da ep kieu
         Tra ve: Bang moi da xu ly thieu
         Ngoai le: ThieuCotError: khi thieu cot gia tri"""
-        raise NotImplemented
+        self._yeu_cau_cot(df, COT_GIA_TRI)
+        vao = len(df)
+        khong_co_so = df[list(COT_GIA_TRI)].isna().all(axis=1)
+        ket = df.loc[~khong_co_so].copy()
+        ghi_chu = [f"{int(khong_co_so.sum())} dong thieu ca {' va '.join(COT_GIA_TRI)}, "
+                   f"cach 'loai' ({self.LY_DO_LOAI})"]
+        for cot, ly_do in self.COT_GIU.items():
+            if cot in ket.columns:
+                ghi_chu.append(f"{cot}: {int(ket[cot].isna().sum())} o thieu, cach 'giu' "
+                               f"({ly_do})")
+        self._ghi(vao, len(ket), "xu ly thieu theo tung cot: " + "; ".join(ghi_chu))
+        return ket
 
 class BuocDongBoGioiTinh(BuocLamSach):
     """Dien gioi_tinh cho dong WHO tu ten_chieu khi ten_chieu la 1 nhan gioi tinh"""
@@ -251,8 +272,20 @@ class BuocDongBoGioiTinh(BuocLamSach):
         Tham so: df: bang da xu ly thieu
         Tra ve: bang moi co gioi_tinh duoc bo sung cho cac dong WHO phan theo gioi
         Ngoai le: ThieuCotError: khi thieu cot gioi_tinh hoac ten_chieu"""
-        raise NotImplemented
-
+        self._yeu_cau_cot(df, [COT_GIOI_TINH, COT_TEN_CHIEU])
+        ket = df.copy()
+        quy_tac = self._ch.quy_tac_chuan_hoa.get(COT_GIOI_TINH, {})
+        tra = BuocChuanHoaDanhMuc.tao_bang_tra(quy_tac)
+        nhan = ket[COT_TEN_CHIEU].astype("string").str.strip().str.casefold()
+        la_gioi = (ket[COT_GIOI_TINH].isna() & nhan.isin(list(tra))).fillna(False)
+        la_gioi = la_gioi.astype(bool)
+        ket[COT_GIOI_TINH] = ket[COT_GIOI_TINH].astype(object)
+        ket.loc[la_gioi, COT_GIOI_TINH] = ket.loc[la_gioi, COT_TEN_CHIEU]
+        self._ghi(len(df), len(ket),
+                  f"chep {COT_TEN_CHIEU} sang {COT_GIOI_TINH} cho {int(la_gioi.sum())} dong WHO "
+                  "phan theo gioi de hai nguon cung mot cot gioi tinh khi doi chieu")
+        return ket
+        
 class BuocChuanHoaDanhMuc(BuocLamSach):
     """Thong nhat nhan danh muc (gioi tinh, nhom benh) theo quy tac trong cau hinh"""
 
