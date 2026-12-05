@@ -330,7 +330,14 @@ class BuocLocMocNam(BuocLamSach):
         Tham so: df: bang da chuan hoa danh muc, co cot nam
         Tra ve: Bang moi chi con cac nam trong khoang
         Ngoai le: ThieuCotError: khi df khong co cot nam"""
-        raise NotImplemented
+        self._yeu_cau_cot(df, [COT_NAM])
+        tu, den = self._ch.moc_nam
+        trong = df[COT_NAM].between(tu, den)
+        ket = df.loc[trong].copy()
+        self._ghi(len(df), len(ket),
+                  f"giu nam {tu}-{den}; loai {int((~trong).sum())} dong ngoai khoang "
+                  "(nam qua khu xa hoac nam uoc tinh tuong lai khong thuoc pham vi de tai)")
+        return ket
 
 class BuocDoiChieuKhoa(BuocLamSach):
     """Doi chieu khoa nam giua 2 nguon, gan co nhung khong loai dong khong khop"""
