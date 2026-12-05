@@ -360,3 +360,41 @@ class BuocDoiChieuKhoa(BuocLamSach):
                   f"doi chieu nam giua WHO va GBD: {len(chung)} nam co o ca hai nguon; "
                   f"nam chi co o mot nguon: {le or 'khong co'}; giu dong, chi gan co")
         return ket
+
+class QuyTrinhLamSach:
+    """Chay tuan tu danh sach BuocLamSach tren 1 bang du lieu"""
+
+    def __init__(self, cac_buoc: Sequence[BuocLamSach]) -> None:
+        """Khoi tao quy trinh (quan he chua: nhan cac buoc qua __init__)
+        Tham so: cac_buoc: cac buoc theo dung thu tu thuc thi"""
+        raise NotImplemented
+
+    @classmethod
+    def tu_cau_hinh(cls, ch: CauHinh) -> QuyTrinhLamSach:
+        """Dung quy trinh day du 7 buoc tu cau hinh
+        Tham so: ch: doi tuong cau hinh
+        Tra ve: QuyTrinhLamSach gom: loai trung, ep kieu, xu ly thieu, dong bo gioi tinh
+        chuan hoa danh muc, loc moc nam, doi chieu khoa"""
+        raise NotImplemented
+
+    def chay(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chay lan luot cac buoc tren ban sao cua df; khong sua df dau vao
+        Tham so: df
+        Tra ve: Bang da lam sach, giu nguyen chi so cac dong con lai
+        Ngaoi le: 
+            BangRongError: khi df rong, hoac mot buoc loai het moi dong
+            ThieuCotError: khi df thieu cot trong COT_BAT_BUOC
+            CotRongError: khi cot nam, gia_tri_so_who hoac gia_tri_gbd toan thieu"""
+        raise NotImplemented
+
+    def __len__(self) -> int:
+        """So buoc trong quy trinh"""
+        raise NotImplemented
+
+    def __iter__(self) -> Iterator[BuocLamSach]:
+        """Duyet cac buoc theo thu tu thuc thi"""
+        raise NotImplemented
+
+    def __repr__(self) -> str:
+        """Liet ke ten cac buoc, dung khi ghi nhat ky"""
+        raise NotImplemented
