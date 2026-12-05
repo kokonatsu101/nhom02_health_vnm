@@ -412,3 +412,101 @@ class QuyTrinhLamSach:
     def __repr__(self) -> str:
         """Liet ke ten cac buoc, dung khi ghi nhat ky"""
         return "QuyTrinhLamSach([" + " -> ".join(buoc.ten for buoc in self) + "])"
+
+class DemSuaDoi:
+    """Dem so o/dong da xu ly giua bang truoc va sau lam sach
+    Dinh nghia, tat ca tinh tren cac dong KHONG trung:
+        - ban_ghi_trung: so dong trung hoan toan voi mot dong truoc do, sau khi cat
+          khoang trang va coi chuoi rong la thieu
+        - gia_tri_thieu: so o thieu o cac cot do luong CUA NGUON CUA DONG: dong co
+          ma_chi_so_who thi xet gia_tri_so_who, can_duoi_who, can_tren_who; dong con lai
+          (GBD) xet gia_tri_gbd, can_duoi_gbd, can_tren_gbd
+        - kieu_sai: so o co gia tri nhung khong doc duoc thanh nam/so, cong so o
+          gia_tri_so_who thieu nhung gia_tri_chuoi_who la mot con so (duoc trich tu chuoi)
+        - danh_muc_chuan_hoa: so o o cac cot co quy tac chuan hoa (gioi_tinh, nhom_benh)
+          ma gia tri o `sau` khac gia tri o `truoc` (ke ca o gioi_tinh duoc suy ra tu
+          ten_chieu), so sanh theo chi so dong, chi xet dong con trong `sau`"""
+
+    def __init__(self, truoc: pd.DataFrame, sau: pd.DataFrame, ch: CauHinh) -> None:
+        """Khoi tao bo dem
+        Tham so:
+            truoc: bang truoc lam sach (cung bang dua vao lam_sach)
+            sau: bang sau lam_sach, giu nguyen chi so ding cua truoc
+            ch: doi tuong cau hinh
+        Ngaoi le: BangRongError: khi truoc rong"""
+        if truoc.empty:
+            raise BangRongError()
+        self._truoc = truoc
+        self._sau = sau
+        self._ch = ch
+
+    @staticmethod
+    def dem_ban_ghi_trung(khoa: pd.DataFrame) -> int:
+        """Dem so dong trung lap
+        Tham so: khoa: bang da qua BuocLoaiTrung.chuan_bi_khoa
+        Tra ve: So dong trung voi mot dong dung truoc no"""
+        return int(khoa.duplicated().sum())
+
+    @staticmethod
+    def dem_gia_tri_thieu(khoa_duy_nhat: pd.DataFrame) -> int:
+        """Dem o thieu o cac cot do luong cua nguon cua tung dong
+        Tham so: khoa_duy_nhat: bang chuan bi, khong con dong trung
+        Tra ve: Tong so o thieu (cot nao khong co trong bang thi bo qua)"""
+        if COT_MA_CHI_SO_WHO in khoa_duy_nhat.columns:
+            la_who = khoa_duy_nhat[COT_MA_CHI_SO_WHO].notna()
+        else:
+            la_who = pd.Series(False, index=khoa_duy_nhat.index)
+        tong = 0
+        for nhom, mat_na in ((NHOM_COT_WHO, la_who), (NHOM_COT_GBD, ~la_who)):
+            cot = [c for c in nhom if c in khoa_duy_nhat.columns]
+            tong += int(khoa_duy_nhat.loc[mat_na, cot].isna().sum().sum())
+        return tong
+
+    @staticmethod
+    def dem_kieu_sai(khoa_duy_nhat: pd.DataFrame) -> int:
+        """Dem o sai kieu, dung chinh ham chuyen cua BuocChuanHoaKieu
+        Tham so: khoa_duy_nhat: bang chuan bi, khong con dong trung
+        Tra ve: Tong so o khong chuyen duoc sang kieu dich, cong so o so duoc trich tu chuoi"""
+        tong = 0
+        for cot, kieu in KIEU_DICH.items():
+            if cot in khoa_duy_nhat.columns:
+                goc = khoa_duy_nhat[cot]
+                moi = BuocChuanHoaKieu.chuyen_cot(goc, kieu)
+                tong += BuocChuanHoaKieu.dem_o_sai(goc, moi)
+                if cot == COT_GIA_TRI_SO_WHO and COT_GIA_TRI_CHUOI_WHO in khoa_duy_nhat.columns:
+                    cuu = BuocChuanHoaKieu.trich_tu_chuoi(moi, khoa_duy_nhat[COT_GIA_TRI_CHUOI_WHO])
+                    tong += int(cuu.notna().sum())
+        return tong
+
+    @staticmethod
+    def dem_danh_muc_chuan_hoa(truoc_duy_nhat: pd.DataFrame, sau: pd.DataFrame, cac_cot: Iterable[str]) -> int:
+        """Dem o danh muc bi doi hoac duoc suy ra sau chuan hoa, so sanh theo chi so dong
+        Tham so:
+            truoc_duy_nhat: bang truoc (gia tri goc), khong con dong trung
+            sau: bang sau lam sach
+            cac_cot: ten cac cot co quy tac chuan hoa
+        Tra ve: So o co gia tri o `sau` khac gia tri o `truoc`, tren cac dong con trong `sau`"""
+        chung = truoc_duy_nhat.index.intersection(sau.index)
+        tong = 0
+        for cot in cac_cot:
+            if cot in truoc_duy_nhat.columns and cot in sau.columns:
+                goc = truoc_duy_nhat.loc[chung, cot]
+                moi = sau.loc[chung, cot]
+                khac = (goc != moi).fillna(True).astype(bool)
+                tong += int((moi.notna() & khac).sum())
+        return tong
+
+    def thong_ke(self) -> dict[str, int]:
+        """Tinh bon so thong ke lam sach
+        Tra ve: Tu dien dung bon khoa gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa; moi gia tri la int"""
+        khoa = BuocLoaiTrung.chuan_bi_khoa(self._truoc)
+        la_trung = khoa.duplicated()
+        khoa_dn = khoa.loc[~la_trung]
+        truoc_dn = self._truoc.loc[~la_trung]
+        return {
+            "gia_tri_thieu": self.dem_gia_tri_thieu(khoa_dn),
+            "ban_ghi_trung": self.dem_ban_ghi_trung(khoa),
+            "kieu_sai": self.dem_kieu_sai(khoa_dn),
+            "danh_muc_chuan_hoa": self.dem_danh_muc_chuan_hoa(
+                truoc_dn, self._sau, list(self._ch.quy_tac_chuan_hoa)),
+        }
