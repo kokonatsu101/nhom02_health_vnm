@@ -518,3 +518,23 @@ def cau_hinh_mac_dinh() -> CauHinh:
     Tra ve: Doi tuong CauHinh da kiem tra
     Ngoai le: CauHinhError: khi khong doc duoc hoac noi dung cau hinh khong hop le"""
     return CauHinh.tu_tep(os.environ.get("CAU_HINH_YAML", "cau_hinh.yaml"))
+
+def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
+    """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
+    Tham so: df: bang dau vao (cot nam, gioi_tinh, nhom_benh, gia_tri_who/gbd,...)
+    Tra ve: Bang moi da lam sach, giu nguyen chi so dong; df dau vao khong bi sua
+    Ngoai le:
+        BangRongError: khi df rong hoac bi loai het dong
+        ThieuCotError: khi df thieu cot bat buoc
+        CotRongError: hi cot nam, hia_tri_so_who hoac gia_tri_gbd toan thieu"""
+    return QuyTrinhLamSach.tu_cau_hinh(cau_hinh_mac_dinh()).chay(df)
+
+def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+    """Dem so o/dong da xu ly giua 2 bang truoc va sau lam sach
+    Tham so:
+        truoc: bang truoc lam sach
+        sau: bang sau lam sach (ket qua cua lam_sach(truoc))
+    Tra ve:
+        Tu dien co dung bon khoa "gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa", moi gia tri la so nguyen
+    Ngoai le: BangRongError: khi truoc rong"""
+    return DemSuaDoi(truoc, sau, cau_hinh_mac_dinh()).thong_ke()
