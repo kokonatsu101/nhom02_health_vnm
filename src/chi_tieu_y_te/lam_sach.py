@@ -367,15 +367,16 @@ class QuyTrinhLamSach:
     def __init__(self, cac_buoc: Sequence[BuocLamSach]) -> None:
         """Khoi tao quy trinh (quan he chua: nhan cac buoc qua __init__)
         Tham so: cac_buoc: cac buoc theo dung thu tu thuc thi"""
-        raise NotImplemented
+        self._cac_buoc = list(cac_buoc)
 
     @classmethod
     def tu_cau_hinh(cls, ch: CauHinh) -> QuyTrinhLamSach:
         """Dung quy trinh day du 7 buoc tu cau hinh
         Tham so: ch: doi tuong cau hinh
-        Tra ve: QuyTrinhLamSach gom: loai trung, ep kieu, xu ly thieu, dong bo gioi tinh
+        Tra ve: QuyTrinhLamSach gom: loai trung, ep kieu, xu ly thieu, dong bo gioi tinh,
         chuan hoa danh muc, loc moc nam, doi chieu khoa"""
-        raise NotImplemented
+        return cls([BuocLoaiTrung(ch), BuocChuanHoaKieu(ch), BuocXuLyThieu(ch),
+                    BuocDongBoGioiTinh(ch), BuocChuanHoaDanhMuc(ch), BuocLocMocNam(ch), BuocDoiChieuKhoa(ch)])
 
     def chay(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chay lan luot cac buoc tren ban sao cua df; khong sua df dau vao
@@ -385,16 +386,29 @@ class QuyTrinhLamSach:
             BangRongError: khi df rong, hoac mot buoc loai het moi dong
             ThieuCotError: khi df thieu cot trong COT_BAT_BUOC
             CotRongError: khi cot nam, gia_tri_so_who hoac gia_tri_gbd toan thieu"""
-        raise NotImplemented
+        if df.empty:
+            raise BangRongError()
+        thieu = [cot for cot in COT_BAT_BUOC if cot not in df.columns]
+        if thieu: 
+            raise ThieuCotError(thieu)
+        logger.info("Bat dau lam sach: %d dong, %d buoc", len(df), len(self))
+        ket = df.copy()
+        for buoc in self:
+            ket = buoc(ket)
+            if ket.empty:
+                logger.error("%s loai het moi dong", buoc.ten)
+                raise BangRongError()
+        logger.info("Xong lam sach: %d dong vao, %d dong ra", len(df), len(ket))
+        return ket
 
     def __len__(self) -> int:
         """So buoc trong quy trinh"""
-        raise NotImplemented
+        return len(self._cac_buoc)
 
     def __iter__(self) -> Iterator[BuocLamSach]:
         """Duyet cac buoc theo thu tu thuc thi"""
-        raise NotImplemented
+        return iter(self._cac_buoc)
 
     def __repr__(self) -> str:
         """Liet ke ten cac buoc, dung khi ghi nhat ky"""
-        raise NotImplemented
+        return "QuyTrinhLamSach([" + " -> ".join(buoc.ten for buoc in self) + "])"
