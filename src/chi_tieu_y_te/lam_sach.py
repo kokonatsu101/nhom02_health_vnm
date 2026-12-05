@@ -294,13 +294,33 @@ class BuocChuanHoaDanhMuc(BuocLamSach):
         """Doi khoa cua bang quy tac sang chu thuong, bo khoang trang de tra khong phan biet
         Tham so: quy_tac: bang {gia_tri_goc: gia_tri_chuan} cua mot cot
         Tra ve: Bang tra moi voi khoa da casefold va strip"""
-        raise NotImplemented
+        return {str(khoa).strip().casefold(): chuan for khoa, chuan in quy_tac.items()}
 
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Doi nhan cac cot co quy tac; nhan chua co quy tac duoc giu va ghi nhat ky
         Tham so: df: bang da xu ly thieu
         Tra ve: bang moi voi cac nhan da chuan hoa"""
-        raise NotImplemented
+        ket = df.copy()
+        ghi_chu = []
+        for cot, quy_tac in self._ch.quy_tac_chuan_hoa.items():
+            if cot not in ket.columns:
+                continue
+            tra = self.tao_bang_tra(quy_tac)
+            da_chuan = {str(chuan).strip().casefold() for chuan in quy_tac.values()}
+            duy_nhat = ket[cot].dropna().unique()
+            doi = {goc: tra.get(str(goc).strip().casefold(), goc) for goc in duy_nhat}
+            moi = ket[cot].map(doi)
+            so_doi = int((ket[cot].notna() & (moi != ket[cot]).fillna(False)).sum())
+            la_la = sorted(str(g) for g in duy_nhat
+                           if str(g).strip().casefold() not in tra
+                           and str(g).strip().casefold() not in da_chuan)
+            ket[cot] = moi
+            ghi_chu.append(f"{cot}: {so_doi} o doi nhan; {len(la_la)} nhan chua co quy tac "
+                           f"(vd {la_la[:5] or 'khong co'})")
+        self._ghi(len(df), len(ket),
+                  "chuan hoa danh muc theo quy tac trong cau_hinh.yaml de hai nguon cung "
+                  "nhan khi doi chieu: " + "; ".join(ghi_chu))
+        return ket
 
 class BuocLocMocNam(BuocLamSach):
     """Giu cac dong trong khoang nam cua cau hinh (moc_nam), loai phan con lai"""
@@ -323,3 +343,4 @@ class BuocDoiChieuKhoa(BuocLamSach):
         Tham so: df: bang da loc moc nam
         Tra ve: Bang moi co them cot co_dong_thoi
         Ngoai le: ThieuCotError: khi df khong co cot nam hoac cot gia tri"""
+        raise NotImplemented
