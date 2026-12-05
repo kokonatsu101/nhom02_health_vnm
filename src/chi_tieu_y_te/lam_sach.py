@@ -350,4 +350,13 @@ class BuocDoiChieuKhoa(BuocLamSach):
         Tham so: df: bang da loc moc nam
         Tra ve: Bang moi co them cot co_dong_thoi
         Ngoai le: ThieuCotError: khi df khong co cot nam hoac cot gia tri"""
-        raise NotImplemented
+        self._yeu_cau_cot(df, [COT_NAM, *COT_GIA_TRI])
+        ket = df.copy()
+        nam_theo_nguon = {cot: set(ket.loc[ket[cot].notna(), COT_NAM]) for cot in COT_GIA_TRI}
+        chung = set.intersection(*nam_theo_nguon.values())
+        le = sorted(set.union(*nam_theo_nguon.values()) - chung)
+        ket[COT_CO_DONG_THOI] = ket[COT_NAM].isin(chung)
+        self._ghi(len(df), len(ket),
+                  f"doi chieu nam giua WHO va GBD: {len(chung)} nam co o ca hai nguon; "
+                  f"nam chi co o mot nguon: {le or 'khong co'}; giu dong, chi gan co")
+        return ket
