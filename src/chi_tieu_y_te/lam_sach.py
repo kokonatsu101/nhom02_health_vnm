@@ -510,3 +510,11 @@ class DemSuaDoi:
             "danh_muc_chuan_hoa": self.dem_danh_muc_chuan_hoa(
                 truoc_dn, self._sau, list(self._ch.quy_tac_chuan_hoa)),
         }
+
+def cau_hinh_mac_dinh() -> CauHinh:
+    """Doc cau hinh mac dinh cho cac ham vo cong khai
+    Dung tep trong bien moi truong CAU_HINH_YAML (de kiem thu),
+    neu khong thi dung cau_hinh.yaml o thu muc
+    Tra ve: Doi tuong CauHinh da kiem tra
+    Ngoai le: CauHinhError: khi khong doc duoc hoac noi dung cau hinh khong hop le"""
+    return CauHinh.tu_tep(os.environ.get("CAU_HINH_YAML", "cau_hinh.yaml"))
