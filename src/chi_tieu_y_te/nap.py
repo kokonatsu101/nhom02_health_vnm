@@ -16,6 +16,70 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+DOI_TEN_GBD: dict[str, str] = {
+    "population_group_id": "ma_nhom_dan_so",
+    "population_group_name": "ten_nhom_dan_so",
+    "measure_id": "ma_thuoc_do",
+    "measure_name": "ten_thuoc_do",
+    "location_id": "ma_dia_diem",
+    "location_name": "ten_dia_diem",
+    "sex_id": "ma_gioi_tinh",
+    "sex_name": "gioi_tinh",
+    "age_id": "ma_nhom_tuoi",
+    "age_name": "nhom_tuoi",
+    "cause_id": "ma_nhom_benh",
+    "cause_name": "nhom_benh",
+    "metric_id": "ma_loai_chi_so",
+    "metric_name": "loai_chi_so",
+    "year": "nam",
+    "val": "gia_tri_gbd",
+    "upper": "can_tren_gbd",
+    "lower": "can_duoi_gbd",
+}
+
+COT_HANG_SO_GBD: tuple[str, ...] = (
+    "ma_nhom_dan_so",
+    "ten_nhom_dan_so",
+    "ma_thuoc_do",
+    "ten_thuoc_do",
+    "ma_dia_diem",
+    "ten_dia_diem",
+)
+
+DOI_TEN_WHO: dict[str, str] = {
+    "GHO (CODE)": "ma_chi_so_who",
+    "GHO (DISPLAY)": "ten_chi_so_who",
+    "GHO (URL)": "duong_dan_chi_so",
+    "YEAR (DISPLAY)": "nam",
+    "STARTYEAR": "nam_bat_dau",
+    "ENDYEAR": "nam_ket_thuc",
+    "REGION (CODE)": "ma_khu_vuc",
+    "REGION (DISPLAY)": "ten_khu_vuc",
+    "COUNTRY (CODE)": "ma_quoc_gia",
+    "COUNTRY (DISPLAY)": "ten_quoc_gia",
+    "DIMENSION (TYPE)": "loai_chieu",
+    "DIMENSION (CODE)": "ma_chieu",
+    "DIMENSION (NAME)": "ten_chieu",
+    "Numeric": "gia_tri_so_who",
+    "Value": "gia_tri_chuoi_who",
+    "Low": "can_duoi_who",
+    "High": "can_tren_who",
+}
+
+ANH_XA_CHI_SO_WHO: dict[str, str] = {
+    "WHOSIS_000001": "tuoi_tho",
+    "WHOSIS_000002": "tuoi_tho_khoe_manh",
+    "GHED_GGHE-D_pc_US_SHA2011": "chi_y_te_cong_binh_quan_usd",
+    "GHED_CHE_pc_US_SHA2011": "chi_y_te_binh_quan_usd",
+}
+
+ANH_XA_GIOI_TINH: dict[str, str] = {
+    "Male": "nam",
+    "Female": "nu",
+    "Both": "chung",
+    "Both sexes": "chung",
+}
+
 
 class NapDuLieuBase(ABC):
     """Lop truu tuong lam giao dien chung cho moi nguon du lieu."""
@@ -42,13 +106,29 @@ class NapGBDCSV(NapDuLieuBase):
     """Nap du lieu ganh nang benh tat GBD tu tep CSV."""
 
     def nap(self) -> pd.DataFrame:
-        """Doc tep CSV GBD va chuan bi cot khoa (nam, gioi_tinh)."""
+        """Doc tep CSV GBD, doi ten cot chuan, bo cot hang so va loc DALY."""
         self._kiem_tra_tep()
         df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
-        df = df.rename(columns={"year": "nam", "sex_name": "gioi_tinh"})
+        df = df.rename(columns=DOI_TEN_GBD)
+
+        # Kiem tra va bo cac cot hang so theo quy uoc nhom (Muc E)
+        cot_hang_so = [
+            cot
+            for cot in COT_HANG_SO_GBD
+            if cot in df.columns and df[cot].nunique(dropna=False) <= 1
+        ]
+        if cot_hang_so:
+            df = df.drop(columns=cot_hang_so)
+
+        # Loc DALY chuan hoa tuoi (Age-standardized, Rate) theo quy uoc nhom
+        if "nhom_tuoi" in df.columns and "loai_chi_so" in df.columns:
+            df = df[
+                (df["nhom_tuoi"] == "Age-standardized") & (df["loai_chi_so"] == "Rate")
+            ].copy()
+
         df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
         df["gioi_tinh"] = (
-            df["gioi_tinh"].astype(str).str.strip().replace({"Both sexes": "Both"})
+            df["gioi_tinh"].astype(str).str.strip().replace(ANH_XA_GIOI_TINH)
         )
         return df
 
@@ -61,9 +141,6 @@ class NapWHOCSV(NapDuLieuBase):
         "WHOSIS_000002",
         "GHED_GGHE-D_pc_US_SHA2011",
         "GHED_CHE_pc_US_SHA2011",
-        "GHED_GGHE-DCHE_SHA2011",
-        "GHED_GGHE-DGGE_SHA2011",
-        "GHED_OOPSCHE_SHA2011",
     )
 
     def __init__(
@@ -78,23 +155,18 @@ class NapWHOCSV(NapDuLieuBase):
         )
 
     def nap(self) -> pd.DataFrame:
-        """Doc tep CSV WHO, loc dung ma chi so va chuan bi cot khoa."""
+        """Doc tep CSV WHO, doi ten cot chuan va loc dung ma chi so."""
         self._kiem_tra_tep()
         df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
+        df = df.rename(columns=DOI_TEN_WHO)
         if self.ma_chi_so:
-            df = df[df["GHO (CODE)"].isin(self.ma_chi_so)].copy()
-        df = df.rename(
-            columns={
-                "YEAR (DISPLAY)": "nam",
-                "DIMENSION (NAME)": "gioi_tinh",
-            }
-        )
+            df = df[df["ma_chi_so_who"].isin(self.ma_chi_so)].copy()
         df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
-        if "gioi_tinh" in df.columns:
+        if "ten_chieu" in df.columns:
             df["gioi_tinh"] = (
-                df["gioi_tinh"]
-                .where(df["gioi_tinh"].notna(), None)
-                .replace({"Both sexes": "Both"})
+                df["ten_chieu"]
+                .where(df["ten_chieu"].notna(), None)
+                .replace(ANH_XA_GIOI_TINH)
             )
         return df
 
@@ -110,7 +182,7 @@ class NapChiSoGiaCSV(NapDuLieuBase):
     """Nap du lieu chi so gia (CPI) tu tep CSV."""
 
     def nap(self) -> pd.DataFrame:
-        """Doc tep CSV chi so gia va chuan bi cot nam."""
+        """Doc tep CSV chi so gia va chuan bi hai cot nam, chi_so_gia."""
         self._kiem_tra_tep()
         df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
         doi_ten: dict[str, str] = {}
@@ -143,27 +215,39 @@ class GhepNguon:
 
     def _tach_bang_who(self, df_who: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Tach chi so WHO co gioi tinh va chi so cap quoc gia theo nam."""
-        cot_gt = "Numeric" if "Numeric" in df_who.columns else "Value"
+        cot_gt = (
+            "gia_tri_so_who"
+            if "gia_tri_so_who" in df_who.columns
+            else "gia_tri_chuoi_who"
+        )
         co_gt = df_who[df_who["gioi_tinh"].notna()].copy()
         khong_gt = df_who[df_who["gioi_tinh"].isna()].copy()
 
         if not co_gt.empty:
-            who_gt = co_gt.pivot_table(
-                index=["nam", "gioi_tinh"],
-                columns="GHO (CODE)",
-                values=cot_gt,
-                aggfunc="first",
-            ).reset_index()
+            who_gt = (
+                co_gt.pivot_table(
+                    index=["nam", "gioi_tinh"],
+                    columns="ma_chi_so_who",
+                    values=cot_gt,
+                    aggfunc="first",
+                )
+                .reset_index()
+                .rename(columns=ANH_XA_CHI_SO_WHO)
+            )
         else:
             who_gt = pd.DataFrame(columns=["nam", "gioi_tinh"])
 
         if not khong_gt.empty:
-            who_nam = khong_gt.pivot_table(
-                index="nam",
-                columns="GHO (CODE)",
-                values=cot_gt,
-                aggfunc="first",
-            ).reset_index()
+            who_nam = (
+                khong_gt.pivot_table(
+                    index="nam",
+                    columns="ma_chi_so_who",
+                    values=cot_gt,
+                    aggfunc="first",
+                )
+                .reset_index()
+                .rename(columns=ANH_XA_CHI_SO_WHO)
+            )
         else:
             who_nam = pd.DataFrame(columns=["nam"])
 
