@@ -4,11 +4,22 @@ Mo-dun nay tra loi cau hoi: o nhung nam tuoi tho tang cham du chi y te cong
 binh quan dau nguoi tang, ganh nang benh tat co giam cham tuong ung hay khong,
 va moi nhom benh dong gop bao nhieu vao su thay doi do o nam va nu."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from pathlib import Path
+import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
-from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError
+from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError, CauHinhError
+
+DUONG_DAN_CAU_HINH_MAC_DINH = "cau_hinh.yaml"
+CAC_THONG_KE_MO_TA = {
+    "mean": "trung_binh",
+    "median": "trung_vi",
+    "std": "do_lech_chuan",
+    "min": "nho_nhat",
+    "max": "lon_nhat",
+}
 
 @dataclass(frozen=True)
 class ThamSoPhanTich:
@@ -20,15 +31,17 @@ class ThamSoPhanTich:
     cot_chi_cong: str
     cot_daly: str
     cot_chi_so_gia: str | None
-    nam_goc_gia: str | None
+    nam_goc_gia: int | None
     nhom_benh_tong: str
-    ds_gioi_tinh: tuple[str, ...]
+    gioi_tinh: tuple[str, ...]
     nam_loai_tru: tuple[int, ...]
     cac_giai_doan: tuple[tuple[int, int], ...]
-    phan_vi_tuoi_tho_tang_it: float
-    phan_vi_daily_giam_it: float
+    phan_vi_nguong: float
     sai_so_mau_so: float
     so_chu_so_lam_tron: int
+    don_vi_chi: str
+    don_vi_daly: str
+    dpi_hinh: int
 
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: CauHinh) -> "ThamSoPhanTich":
@@ -41,19 +54,17 @@ class ThamSoPhanTich:
             LoiDuAn: khi muc "phan tich" sai khoa, phan vi ngoai (0,1) 
                      hoac thieu nam goc khi co cot chi so gia
         """
-        muc = dict(cau_hinh.phan_tich)
+        muc = dict(cau_hinh.tham_so_phan_tich)
         for khoa in ("gioi_tinh", "nam_loai_tru"):
             muc[khoa] = tuple(muc.get(khoa) or ())
         muc["cac_giai_doan"] = tuple(tuple(g) for g in muc.get("cac_giai_doan") or ())
-        try:
-            tham_so = cls(**muc)
-        except TypeError as loi:
-            raise LoiDuAn(f"Muc 'phan_tich' trong cau hinh sai khoa: {loi}") from loi
-        for ten in ("phan_vi_tuoi_tho_tang_it", "phan_vi_daly_giam_it"):
-            if not 0.0 < getattr(tham_so, ten) < 1.0:
-                raise LoiDuAn(f"{ten} trong cau hinh phai nam trong khoang (0, 1)")
+        ten_truong = [f.name for f in fields(cls)]
+        thieu = [t for t in ten_truong if t not in muc]
+        if thieu:
+            raise CauHinhError("Muc 'phan tich' thieu khoa " + ",".join(thieu) + ".")
+        tham_so = cls(**{t: muc[t] for t in ten_truong})
         if tham_so.cot_chi_so_gia and tham_so.nam_goc_gia is None:
-            raise LoiDuAn("Co cot_chi_so_gia thi phai khai bao nam_goc_gia")
+            raise CauHinhError("Co cot_chi_so_gia thi phai khai bao nam_goc_gia.")
         return tham_so
 
     @property
@@ -61,7 +72,7 @@ class ThamSoPhanTich:
         """Danh sach cot so lieu dung de tong hop mo ta"""
         return [self.cot_tuoi_tho, self.cot_chi_cong, self.cot_daly]
 
-class PhanTichYTe:
+class PhanTichChiYTe:
     """Tinh sai phan theo nam, danh dau nam tuoi tang it va phan ra dong gop cua cac nhom benh"""
     def __init__(self, df: pd.DataFrame, tham_so: ThamSoPhanTich) -> None:
         """Khoi tao tren bang sach, khong sua bang goc
@@ -77,12 +88,35 @@ class PhanTichYTe:
         self._kiem_tra(df)
         self._df = df.copy()
 
+    @classmethod
+    def tu_tep_cau_hinh(cls, df: pd.DataFrame, 
+                        duong_dan: str | Path = DUONG_DAN_CAU_HINH_MAC_DINH) -> "PhanTichChiYTe":
+        """Tao doi tuong tu bang sach va tep cau_hinh.yaml
+            Tham so:
+                df: bang du lieu da lam sach
+                duong_dan: duong dan tuong doi toi tep cau hinh
+            Tra ve:
+                Doi tuong PhanTichChiYTe san sang phan tich
+            Ngoai le:
+                CauHinhError: khi tep cau hinh khong hop le.
+                BangRongError, ThieuCotError, CotRongError: nhu ``__init__``
+        """
+        tham_so = ThamSoPhanTich.tu_cau_hinh(CauHinh.tu_tep(duong_dan))
+        return cls(df, tham_so)
+
+    @property
+    def tham_so(self) -> ThamSoPhanTich:
+        """Tham so phan tich dang dung (chi doc)"""
+        return self._tham_so
+
     def __repr__(self) -> str:
+        """Tom tat so dong, gioi tinh phan tich va phan vi nguong"""
         ts = self._tham_so
-        return (f"PhanTichYTe(so_dong={len(self._df)}, gioi_tinh={list(ts.gioi_tinh)}, "
-                f"phan_vi=({ts.phan_vi_tuoi_tho_tang_it}, {ts.phan_vi_daly_giam_it}))")
+        return (f"PhanTichChiYTe(so_dong={len(self._df)}, gioi_tinh={list(ts.gioi_tinh)}, "
+                f"phan_vi_nguong={ts.phan_vi_nguong}")
 
     def __len__(self) -> int:
+        """So dong bang du lieu dang phan tich"""
         return len(self._df)
 
     @property
@@ -110,12 +144,14 @@ class PhanTichYTe:
             can_co.append(ts.cot_chi_so_gia)
         thieu = [c for c in can_co if c not in df.columns]
         if thieu:
-            raise ThieuCotError(f"Bang du lieu thieu cot bat buoc: {thieu}")
+            raise ThieuCotError(thieu)
         if df.empty:
-            raise BangRongError("Bang du lieu rong, khong co dong nao de phan tich")
+            raise BangRongError()
         for cot in ts.cot_so_lieu:
             if df[cot].isna().all():
-                raise CotRongError(f"Cot '{cot}' toan gia tri thieu")
+                raise CotRongError(cot)
+        if not (df[ts.cot_nhom_benh] == ts.nhom_benh_tong).any():
+            raise LoiDuAn(f"Bang khong co dong nao cua nhom tong '{ts.nhom_benh_tong}'.")
 
     def _gan_giai_doan(self, nam: pd.Series) -> pd.Series:
         """Gan nhan giai doan ``dau-cuoi`` theo cac moc trong cau hinh; ngoai moc la NaN."""
@@ -134,11 +170,9 @@ class PhanTichYTe:
         """DALY tat ca nguyen nhan theo (nam, gioi_tinh): 
                 dung dong nhom neu co, neu khong thi cong 3 nhom"""
         ts = self._tham_so
-        khoa = [ts.cot_nam, ts.cot_gioi_tinh]
         tong = df[df[ts.cot_nhom_benh] == ts.nhom_benh_tong]
-        if tong.empty:
-            return df.groupby(khoa)[ts.cot_daly].sum(min_count=1).rename("daly_tat_ca")
-        return tong.groupby(khoa)[ts.cot_daly].mean().rename("daly_tat_ca")
+        daly = tong.groupby([ts.cot_nam, ts.cot_gioi_tinh])[ts.cot_daly].mean()
+        return daly.rename("daly_tat_ca")
 
     def tinh_thay_doi(self) -> pd.DataFrame:
         """Tinh chuoi theo nam va thay doi lien nam cua tuoi tho, chi y te cong thuc, DALY.
@@ -169,6 +203,7 @@ class PhanTichYTe:
             chuoi["chi_y_te_cong_thuc"] = chuoi[ts.cot_chi_cong]
         chuoi = chuoi.rename(columns={ts.cot_tuoi_tho: "tuoi_tho",
                                       "daly_tat_ca": "daly_chuan_hoa_tuoi_tat_ca"})
+        chuoi = chuoi.sort_values([ts.cot_gioi_tinh, ts.cot_nam]).reset_index(drop=True)
         chuoi["thay_doi_tuoi_tho"] = self._thay_doi_lien_nam(chuoi, "tuoi_tho")
         chuoi["thay_doi_chi_y_te_cong_thuc"] = self._thay_doi_lien_nam(chuoi, "chi_y_te_cong_thuc")
         chi_nam_truoc = chuoi.groupby(ts.cot_gioi_tinh)["chi_y_te_cong_thuc"].shift(1)
@@ -186,10 +221,12 @@ class PhanTichYTe:
 
         Quy tac (lay phan vi tu cau hinh, tinh rieng tung gioi tinh):
             - tuoi_tho_tang_it: thay_doi_tuoi_tho <= phan vi "phan_vi_tuoi_tho_tang_it"
+            - chi_tang: thay_doi_chi_y_te_cong_thuc > 0
+            - tang_cham_du_chi_tang: tuoi_tho_tang_it va chi_tang (cau hoi P3)
             - daly_giam_it: muc giam DALY (= - thay_doi_daly_chuan_hoa) <= phan vi
                 "phan_vi_daly_giam_it"; nam DALY tang cung la giam it
                 "nguong_daly_giam_it" la nguong tren muc giam DALY
-            - co_dong_thoi: hai hieu kien tren dung va chi y te cong thuc tang
+            - co_dong_thoi: tang_cham_du_chi_tang va daly_giam_it (cau hoi P4)
  
         Tham so:
             thay_doi: bang tra ve tu tinh_thay_doi.
@@ -205,20 +242,24 @@ class PhanTichYTe:
         can = [ts.cot_gioi_tinh, ts.cot_nam, "thay_doi_tuoi_tho", "thay_doi_daly_chuan_hoa", "thay_doi_chi_y_te_cong_thuc"]
         thieu = [c for c in can if c not in thay_doi.columns]
         if thieu:
-            raise ThieuCotError(f"Bang thay doi thieu cot: {thieu}")
+            raise ThieuCotError(thieu)
         kq = thay_doi.copy()
+        muc_giam = -kq["thay_doi_daly_chuan_hoa"]
         theo_gioi = kq.groupby(ts.cot_gioi_tinh)
         kq["nguong_tuoi_tho_tang_it"] = theo_gioi["thay_doi_tuoi_tho"].transform(
-            lambda s: s.quantile(ts.phan_vi_tuoi_tho_tang_it))
-        muc_giam = -kq["thay_doi_daly_chuan_hoa"]
+            lambda s: s.quantile(ts.phan_vi_nguong))
         kq["nguong_daly_giam_it"] = muc_giam.groupby(kq[ts.cot_gioi_tinh]).transform(
-            lambda s: s.quantile(ts.phan_vi_daly_giam_it))
+            lambda s: s.quantile(ts.phan_vi_nguong))
         kq["tuoi_tho_tang_it"] = kq["thay_doi_tuoi_tho"] <= kq["nguong_tuoi_tho_tang_it"]
         kq["daly_giam_it"] = muc_giam <= kq["nguong_daly_giam_it"]
-        kq["co_dong_thoi"] = (kq["tuoi_tho_tang_it"] & kq["daly_giam_it"] 
-                              & (kq["thay_doi_chi_y_te_cong_thuc"] > 0)) 
+        kq["chi_tang"] = kq["thay_doi_chi_y_te_cong_thuc"] > 0
+        kq["tang_cham_du_chi_tang"] = kq["tuoi_tho_tang_it"] & kq["chi_tang"]
+        kq["co_dong_thoi"] = kq["tang_cham_du_chi_tang"] & kq["daly_giam_it"]
         kq["giai_doan"] = self._gan_giai_doan(kq[ts.cot_nam])
         return kq
+
+    def so_sanh_ganh_nang(self, bang_da_danh_dau: pd.DataFrame) -> pd.DataFrame:
+        """"""
     
 
     def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
