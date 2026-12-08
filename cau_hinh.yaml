@@ -1,7 +1,7 @@
 nhom: "02"
 thanh_vien: ["24110106", "24110014", "24110016", "24110043"]
-cau_hoi: "Chi y te cong binh quan dau nguoi va tuoi tho, DALY chuan hoa tuoi
- theo nhom benh o Viet Nam thay doi the nao giai doan 1990-2023?"
+cau_hoi: "Trong giai doan 2000-2023, o nhung nam tuoi tho nguoi Viet tang cham du chi tieu chinh phu cho y te binh quan moi nguoi tang len, 
+thi ganh nang ben tat co giam cham tuong ung hay khong, va moi nhom benh dong gop bao nhieu vao su thay doi do o nam va nu?"
 seed: 20262
 
 duong_dan:
@@ -81,7 +81,7 @@ gbd:
     lower: can_duoi_gbd
 
 moc_nam:
-  tu: 1990
+  tu: 2000
   den: 2023
 
 chuan_hoa:
