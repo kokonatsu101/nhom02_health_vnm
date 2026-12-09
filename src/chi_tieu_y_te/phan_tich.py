@@ -259,7 +259,36 @@ class PhanTichChiYTe:
         return kq
 
     def so_sanh_ganh_nang(self, bang_da_danh_dau: pd.DataFrame) -> pd.DataFrame:
-        """"""
+        """Trong cac nam tuoi tho tang cham du chi tang, DALY co giam cham khong (cau hoi P4).
+        Chi xet cac nam co du ba thay doi (tuoi tho, chi, DALY).
+        Tham so:
+            bang_da_danh_dau: bang tra ve tu danh_dau_nam_tang_it.
+        Tra ve:
+            Bang moi, moi dong la mot gioi tinh: so_nam_tang_cham, so_nam_co_dong_thoi,
+            ty_le_dong_thoi (= co_dong_thoi / tang_cham, NaN neu khong co nam nao),
+            ty_le_daly_giam_it_nam_con_lai, thay_doi_daly_tb_nam_tang_cham,
+            thay_doi_daly_tb_nam_con_lai va tuong_quan giua thay doi tuoi tho voi thay doi DALY.
+        """
+        ts = self._tham_so
+        cot_can = ["thay_doi_tuoi_tho", "thay_doi_daly_chuan_hoa", "thay_doi_chi_y_te_cong_thuc"]
+        dong = []
+        for gioi, nhom in bang_da_danh_dau.groupby(ts.cot_gioi_tinh):
+            hop_le = nhom.dropna(subset=cot_can)
+            tang_cham = hop_le[hop_le["tang_cham_du_chi_tang"]]
+            con_lai = hop_le[~hop_le["tang_cham_du_chi_tang"]]
+            so_tang_cham = len(tang_cham)
+            so_dong_thoi = int(hop_le["co_dong_thoi"].sum())
+            dong.append({
+                ts.cot_gioi_tinh: gioi,
+                "so_nam_tang_cham": so_tang_cham,
+                "so_nam_co_dong_thoi": so_dong_thoi,
+                "ty_le_dong_thoi": so_dong_thoi / so_tang_cham if so_tang_cham else np.nan,
+                "ty_le_daly_giam_it_nam_con_lai": con_lai["daly_giam_it"].mean(),
+                "thay_doi_daly_tb_nam_tang_cham": tang_cham["thay_doi_daly_chuan_hoa"].mean(),
+                "thay_doi_daly_tb_nam_con_lai": con_lai["thay_doi_daly_chuan_hoa"].mean(),
+                "tuong_quan": hop_le["thay_doi_tuoi_tho"].corr(hop_le["thay_doi_daly_chuan_hoa"]),
+            })
+        return pd.DataFrame(dong)
     
 
     def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
