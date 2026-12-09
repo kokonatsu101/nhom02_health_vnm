@@ -361,6 +361,29 @@ class BuocDoiChieuKhoa(BuocLamSach):
                   f"nam chi co o mot nguon: {le or 'khong co'}; giu dong, chi gan co")
         return ket
 
+class BuocKiemTraDuChiSo(BuocLamSach):
+    """Kiem tra bang sach con du chi so WHO bat buoc va du nhan nhom benh chuan"""
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Bao loi neu thieu so do cua 1 chi so WHO bat buoc hoac mot nhom benh chuan
+        Tham so: df: bang da doi chieu khoa
+        Tra ve: Chinh bang dau vao (chi kiem tra, khong doi du lieu)
+        Ngoai le:
+            ThieuCotError: khi thieu cot ma_chi_so_who, nhom_benh hoac cot gia tri
+            LoiDuAn: khi thieu so do cua chi so WHO bat buoc hoac nhom benh chuan"""
+        self._yeu_cau_cot(df, [COT_MA_CHI_SO_WHO, COT_NHOM_BENH, *COT_GIA_TRI])
+        co_who = set(df.loc[df[COT_GIA_TRI_SO_WHO].notna(), COT_MA_CHI_SO_WHO])
+        thieu_who = [ma for ma in self._ch.ma_chi_so_who if ma not in co_who]
+        nhan_chuan = set(self._ch.quy_tac_chuan_hoa.get(COT_NHOM_BENH, {}).values())
+        co_benh = set(df.loc[df[COT_GIA_TRI_GBD].notna(), COT_NHOM_BENH])
+        thieu_benh = sorted(nhan_chuan - co_benh)
+        if thieu_who or thieu_benh:
+            raise LoiDuAn(f"Thieu so do sau khi lam sach: chi so WHO {thieu_who or 'du'}, "
+                          f"nhom benh {thieu_benh or 'du'}.")
+        self._ghi(len(df), len(df),
+                  f"du {len(self._ch.ma_chi_so_who)} chi so WHO bat buoc va {len(nhan_chuan)} "
+                  "nhan nhom benh chuan; khong doi du lieu")
+        return df
+    
 class QuyTrinhLamSach:
     """Chay tuan tu danh sach BuocLamSach tren 1 bang du lieu"""
 
@@ -437,9 +460,20 @@ class DemSuaDoi:
             truoc: bang truoc lam sach (cung bang dua vao lam_sach)
             sau: bang sau lam_sach, giu nguyen chi so ding cua truoc
             ch: doi tuong cau hinh
-        Ngaoi le: BangRongError: khi truoc rong"""
+        Ngoai le: 
+            BangRongError: khi truoc rong
+            ThieuCotError: khi truoc thieu cot bat buocn hoac sau thieu cot co quy tac chuan hoa
+            LoiDuAn: khi chi so dong cua truoc khong duy nhat (khong the so sanh theo chi so)"""
         if truoc.empty:
             raise BangRongError()
+        thieu = [cot for cot in COT_BAT_BUOC if cot not in truoc.columns]
+        if thieu:
+            raise ThieuCotError(thieu)
+        thieu_sau = [cot for cot in ch.quy_tac_chuan_hoa if cot not in sau.columns]
+        if thieu_sau:
+            raise ThieuCotError(thieu_sau)
+        if not truoc.index.is_unique:
+            raise LoiDuAn("Chi so dong cua bang truoc khong duy nhat")
         self._truoc = truoc
         self._sau = sau
         self._ch = ch
@@ -540,5 +574,8 @@ def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
         sau: bang sau lam sach (ket qua cua lam_sach(truoc))
     Tra ve:
         Tu dien co dung bon khoa "gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa", moi gia tri la so nguyen
-    Ngoai le: BangRongError: khi truoc rong"""
+    Ngoai le: 
+        BangRongError: khi truoc rong
+        ThieuCotError: khi truoc thieu cot bat buoc, hoac sau thieu cot chuan hoa
+        LoiDuAn: khi chi so dong cua truoc khong duy nhat"""
     return DemSuaDoi(truoc, sau, cau_hinh_mac_dinh()).thong_ke()
