@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
-from .lop_co_so import BangRongError, CotRongError, ThieuCotError
+from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError
 
 logger = logging.getLogger(__name__)
 
@@ -384,6 +384,7 @@ class QuyTrinhLamSach:
         Tra ve: Bang da lam sach, giu nguyen chi so cac dong con lai
         Ngaoi le: 
             BangRongError: khi df rong, hoac mot buoc loai het moi dong
+            LoiDuAn: khi chi so dong khong duy nhat, hoac thieu so do cua chi so bat buoc
             ThieuCotError: khi df thieu cot trong COT_BAT_BUOC
             CotRongError: khi cot nam, gia_tri_so_who hoac gia_tri_gbd toan thieu"""
         if df.empty:
@@ -391,6 +392,9 @@ class QuyTrinhLamSach:
         thieu = [cot for cot in COT_BAT_BUOC if cot not in df.columns]
         if thieu: 
             raise ThieuCotError(thieu)
+        if not df.index.is_unique:
+            raise LoiDuAn("Chi so dong cua bang dau vao khong duy nhat;"
+                           "dung ignore_index=True khi xep chong cac nguon")
         logger.info("Bat dau lam sach: %d dong, %d buoc", len(df), len(self))
         ket = df.copy()
         for buoc in self:
