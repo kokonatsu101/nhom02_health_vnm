@@ -332,6 +332,31 @@ class PhanTichChiYTe:
             mau.abs() > ts.sai_so_mau_so, bang["dong_gop_nhom_benh"] / mau, np.nan)
         return bang
 
+    def tong_quan_ca_giai_doan(self, thay_doi: pd.DataFrame) -> pd.DataFrame:
+        """Tom tat nam dau - nam cuoi: tuoi tho, chi y te cong thuc va DALY tat ca.
+            Tham so: 
+                thay_doi: bang tra ve tu tinh_thay_doi
+            Tra ve:
+                Bang moi, moi dong la mot gioi tinh: nam_dau, nam_cuoi,
+                    tuoi_tho_dau, tuoi_tho_cuoi, he_so_chi_y_te_cong_thuc(cuoi / dau),
+                    daly_dau, daly_cuoi.
+        """
+        ts = self._tham_so
+        dong = []
+        for gioi, nhom in thay_doi.groupby(ts.cot_gioi_tinh):
+            nhom = nhom.sort_values(ts.cot_nam)
+            dau, cuoi = nhom.iloc[0], nhom.iloc[-1]
+            dong.append({
+                ts.cot_gioi_tinh: gioi, "nam_dau": int(dau[ts.cot_nam]),
+                "nam_cuoi": int(cuoi[ts.cot_nam]),
+                "tuoi_tho_dau": dau["tuoi_tho"], "tuoi_tho_cuoi": cuoi["tuoi_tho"],
+                "he_so_chi_y_te_cong_thuc": cuoi["chi_y_te_cong_thuc"] / dau["chi_y_te_cong_thuc"],
+                "daly_dau": dau["daly_chuan_hoa_tuoi_tat_ca"],
+                "daly_cuoi": cuoi["daly_chuan_hoa_tuoi_tat_ca"],
+            })
+        return pd.DataFrame(dong)
+
+
     def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
         """Tong hop so lieu theo cac cot duoc chi dinh.
 
