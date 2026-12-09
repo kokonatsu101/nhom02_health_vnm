@@ -8,9 +8,12 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 import numpy as np
 import pandas as pd
+import logging
 
 from .cau_hinh import CauHinh
 from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError, CauHinhError
+
+logger = logging.getLogger(__name__)
 
 DUONG_DAN_CAU_HINH_MAC_DINH = "cau_hinh.yaml"
 CAC_THONG_KE_MO_TA = {
@@ -379,5 +382,48 @@ class PhanTichChiYTe:
         bang.columns = [f"{c}_{CAC_THONG_KE_MO_TA[s]}" for c, s in bang.columns]
         bang.insert(0, "so_dong", nhom.size())
         return bang.reset_index()
+
+    def tra_loi(self) -> dict[str, object]:
+        """Ghep cau tra loi cuoi thanh cac khoa phang, ghi duoc vao tom_tat.json
+        Tra ve:
+            Tu dien khoa chuoi -> so hoac chuoi, moi khoa ket thuc bang ten gioi tinh
+            (vg "so_nam_tang_cham_nam", "ty_le_dong_thoi_nu",
+            "nhom_benh_dong_gop_lon_nhat_nam"), cung cac khoa dong gop theo nhom benh.
+        """
+        ts = self._tham_so
+        thay_doi = self.tinh_thay_doi()
+        bang = self.danh_dau_nam_tang_it(thay_doi)
+        kq: dict[str, object] = {
+            "chi_y_te_da_quy_ve_gia_co_dinh": bool(ts.cot_chi_so_gia),
+            "phan_vi_nguong": ts.phan_vi_nguong,
+        }
+        for _, d in self.tong_quan_ca_giai_doan(thay_doi).iterrows():
+            g = d[ts.cot_gioi_tinh]
+            for ten in ("tuoi_tho_dau", "tuoi_tho_cuoi", "he_so_chi_y_te_cong_thuc",
+                        "daly_dau", "daly_cuoi"):
+                kq[self._khoa(ten, g)] = self._lam_tron(d[ten])
+        for _, d in self.so_sanh_ganh_nang(bang).iterrows():
+            g = d[ts.cot_gioi_tinh]
+            cua_gioi = bang[bang[ts.cot_gioi_tinh] == g]
+            for cot, ten in (("tang_cham_du_chi_tang", "cac_nam_tang_cham"),
+                             ("co_dong_thoi", "cac_nam_co_dong_thoi")):
+                nam = cua_gioi.loc[cua_gioi[cot], ts.cot_nam]
+                kq[self._khoa(ten, g)] = ", ".join(str(int(n)) for n in nam)
+            kq[self._khoa("so_nam_tang_cham", g)] = int(d["so_nam_tang_cham"])
+            kq[self._khoa("so_nam_co_dong_thoi", g)] = int(d["so_nam_co_dong_thoi"])
+            for ten in ("ty_le_dong_thoi", "ty_le_daly_giam_it_nam_con_lai",
+                        "thay_doi_daly_tb_nam_tang_cham", "thay_doi_daly_tb_nam_con_lai",
+                        "tuong_quan"):
+                kq[self._khoa(ten, g)] = self._lam_tron(d[ten])
+        dong_gop = self.dong_gop_nhom_benh(bang, [])
+        for _, d in dong_gop.iterrows():
+            ten = self._khoa("dong_gop_ca_giai_doan", d[ts.cot_gioi_tinh], d[ts.cot_nhom_benh])
+            kq[ten] = self._lam_tron(d["ty_le_dong_gop_nhom_benh"])
+        for gioi, nhom in dong_gop.groupby(ts.cot_gioi_tinh):
+            lon_nhat = nhom.loc[nhom["ty_le_dong_gop_nhom_benh"].idxmax(), ts.cot_nhom_benh]
+            kq[self._khoa("nhom_benh_dong_gop_lon_nhat", gioi)] = lon_nhat
+        logger.info("Phan tich xong %r: %d dong vao, %d nam, %d khoa ket qua",
+                    self, len(self), len(bang), len(kq))
+        return kq
 
     
