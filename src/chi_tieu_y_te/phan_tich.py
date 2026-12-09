@@ -387,7 +387,7 @@ class PhanTichChiYTe:
         """Ghep cau tra loi cuoi thanh cac khoa phang, ghi duoc vao tom_tat.json
         Tra ve:
             Tu dien khoa chuoi -> so hoac chuoi, moi khoa ket thuc bang ten gioi tinh
-            (vg "so_nam_tang_cham_nam", "ty_le_dong_thoi_nu",
+            (vd "so_nam_tang_cham_nam", "ty_le_dong_thoi_nu",
             "nhom_benh_dong_gop_lon_nhat_nam"), cung cac khoa dong gop theo nhom benh.
         """
         ts = self._tham_so
@@ -424,6 +424,29 @@ class PhanTichChiYTe:
             kq[self._khoa("nhom_benh_dong_gop_lon_nhat", gioi)] = lon_nhat
         logger.info("Phan tich xong %r: %d dong vao, %d nam, %d khoa ket qua",
                     self, len(self), len(bang), len(kq))
-        return kq
-
+        return kq 
     
+def tong_hop(df: pd.DataFrame, theo: list[str]) ->pd.DataFrame:
+    """Tong hop so lieu cac cot chi dinh
+    Tham so:
+        df: bang du lieu da duoc lam sach
+        theo: danh sach ten cot dung de nhom
+    Tra ve: 
+        Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta
+    Ngoai le:
+        ThieuCotError: khi mot ten cot trong 'theo' khong co trong df
+    """
+    return PhanTichChiYTe.tu_tep_cau_hinh(df).tong_hop(theo)
+
+def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
+    """Tra loi cau hoi phan tich tu so lieu cu the
+    Tham so: 
+        df: bang du lieu da duoc lam sach
+    Tra ve: 
+        Tu ket qua (khoa chuoi, gia tri hoac chuoi) de ghi vap tom_tat.json
+    Ngoai le:
+        BangRongError: khi df rong.
+        ThieuCotError: khi df thieu cot bat buoc.
+        CotRongError: khi mot cot so lieu toan gia tri thieu
+    """
+    return PhanTichChiYTe.tu_tep_cau_hinh(df).tra_loi() 
