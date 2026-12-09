@@ -357,19 +357,27 @@ class PhanTichChiYTe:
         return pd.DataFrame(dong)
 
 
-    def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    def tong_hop(self, theo: list[str]) -> pd.DataFrame:
         """Tong hop so lieu theo cac cot duoc chi dinh.
 
         Tham so:
-            df: bang du lieu da lam sach.
             theo: danh sach ten cot dung de nhom.
 
         Tra ve:
-            Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta.
+            Bang moi, moi dong la mot nhom, cot so_dong va cac cot <cot>_<thong ke>.
 
         Ngoai le:
-            ThieuCotError: khi mot ten cot trong `theo` khong co trong df.
+            ThieuCotError: khi mot ten cot trong `theo` khong co trong bang.
         """
-        raise NotImplementedError
+        if not theo:
+            raise LoiDuAn("Danh sach cot nhom 'theo' khong duoc rong.")
+        thieu = [c for c in theo if c not in self._df.columns]
+        if thieu:
+            raise ThieuCotError(thieu)
+        nhom = self._df.groupby(theo)
+        bang = nhom[self._tham_so.cot_so_lieu].agg(list(CAC_THONG_KE_MO_TA))
+        bang.columns = [f"{c}_{CAC_THONG_KE_MO_TA[s]}" for c, s in bang.columns]
+        bang.insert(0, "so_dong", nhom.size())
+        return bang.reset_index()
 
     
