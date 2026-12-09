@@ -289,7 +289,48 @@ class PhanTichChiYTe:
                 "tuong_quan": hop_le["thay_doi_tuoi_tho"].corr(hop_le["thay_doi_daly_chuan_hoa"]),
             })
         return pd.DataFrame(dong)
-    
+
+    def dong_gop_nhom_benh(self, bang_da_danh_dau: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+        """Phan ra nhom thay doi DALY tat ca thanh dong gop cua tung nhom benh.
+        Cong thay_doi DALY cua nhom qua cac nam trong moi tap(gioi_tinh + cot "theo"),
+        roi chia cho tong thay doi cua ca tap do de ra ty le dong gop
+            Tham so:
+                bang_da_danh_dau: bang tra ve tu danh_dau_nam_tang_it
+                theo: cot chua them tap nam, vd tuoi_tho_tang_it hoac giai_doan; danh sach rong la ca giai doan
+            Tra ve: 
+                Bang moi gom gioi_tinh, cac cot "theo", nhom_benh, so_nam, dong_gop_nhom_benh,
+                    ty_le_dong_gop_nhom_benh (NaN khi mau so gan 0 theo sai_so_mau_so).
+            Ngoai le:
+                ThieuCotError: khi ten cot trong 'theo' khong co trong bang_da_danh_dau
+        """
+        ts = self._tham_so
+        thieu = [c for c in theo if c not in bang_da_danh_dau.columns]  
+        if thieu:
+            raise ThieuCotError(thieu)
+        df = self._df[self._df[ts.cot_gioi_tinh].isin(ts.gioi_tinh)
+                      & ~self._df[ts.cot_nam].isin(ts.nam_loai_tru)
+                      & (self._df[ts.cot_nhom_benh] != ts.nhom_benh_tong)] 
+        rong = df.pivot_table(index=[ts.cot_gioi_tinh, ts.cot_nam], columns=ts.cot_nhom_benh,
+                              values=ts.cot_daly, aggfunc="mean").sort_index()
+        nam = rong.index.get_level_values(1).to_series(index=rong.index)
+        thay = rong.groupby(level=0).diff().where(nam.groupby(level=0).diff() == 1)
+        dau = bang_da_danh_dau.set_index([ts.cot_gioi_tinh, ts.cot_nam])
+        thay = thay.loc[thay.index.isin(dau.index)]
+        for cot in theo:
+            thay[cot] = dau[cot].reindex(thay.index)
+        dai = thay.melt(id_vars=theo, value_vars=self.cac_nhom_benh, var_name=ts.cot_nhom_benh,
+                        value_name="d", ignore_index=False).reset_index()
+        dai = dai.dropna(subset=["d"] + theo)
+        tap = [ts.cot_gioi_tinh] + theo
+        bang = (
+            dai.groupby(tap + [ts.cot_nhom_benh])
+            .agg(so_nam=("d", "size"), dong_gop_nhom_benh=("d", "sum"))
+            .reset_index()
+        )
+        mau = bang.groupby(tap)["dong_gop_nhom_benh"].transform("sum")
+        bang["ty_le_dong_gop_nhom_benh"] = np.where(
+            mau.abs() > ts.sai_so_mau_so, bang["dong_gop_nhom_benh"] / mau, np.nan)
+        return bang
 
     def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
         """Tong hop so lieu theo cac cot duoc chi dinh.
