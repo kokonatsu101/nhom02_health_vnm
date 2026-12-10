@@ -1,0 +1,136 @@
+"""Ve bon hinh tra loi cau hoi phan tich va luu vao tep png"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from matplotlib.figure import Figure
+
+from .lop_co_so import CauHinhError
+from .phan_tich import DUONG_DAN_CAU_HINH_MAC_DINH, PhanTichChiYTe
+
+logger = logging.getLogger(__name__)
+
+DPI_TOI_THIEU = 150
+TEN_TEP_HINH = ("h1_tuoi_tho.png", "h2_chi_y_te_cong.png",
+                "h3_nam_tang_cham.png", "h4_dong_gop_nhom_benh.png")
+NHAN_GIOI_TINH = {"nam": "Nam", "nu": "Nữ", "chung": "Chung"}
+NHAN_NHOM_BENH = {"truyen_nhiem": "Truyền nhiễm, mẹ - sơ sinh, dinh dưỡng",
+                  "khong_lay": "Không lây nhiễm", "chan_thuong": "Chấn thương"}
+KIEU_GACH = ("", "//", "..", "xx")
+
+class VeBieuDo:
+    """Dung bon hinh ket qua tu PhanTichChiYTe va luu vao thu muc dich."""
+
+    def __init__(self, phan_tich: PhanTichChiYTe) -> None:
+        """Khoi tao tren mot bo phan tich da san sang.
+        Tham so: 
+            phan_tich: doi tuong PhanTichChiYTe (quan he chua: lop nay chua doi tuong do).
+        Ngoai le:
+            CauHinhError: khi dpi_hing trong cau hinh nho hon 150."""
+        self._phan_tich = phan_tich
+        if phan_tich.tham_so.dpi_hinh < DPI_TOI_THIEU:
+            raise CauHinhError(f"dpi_hinh phai tu {DPI_TOI_THIEU} tro len.")
+
+    @classmethod
+    def tu_tep_cau_hinh(cls, df: pd.DataFrame,
+                            duong_dan: str | Path = DUONG_DAN_CAU_HINH_MAC_DINH) -> "VeBieuDo":
+        """Tao mot doi tuong tu bang sach va tep cau_hinh.yaml.
+        Tham so: 
+            df: bang du lieu da lam sach.
+            duong_dan: duong dan tuong doi toi tep cau hinh.
+        Tra ve: 
+            Doi tuong VeBieuDo san sang ve.
+        Ngoai le:
+            CauHinhError: khi tep co cau hinh khong hop le
+            BangRongError, ThieuCotError, CotRongError: khi bang sach khong hop le.
+        """
+        return cls(PhanTichChiYTe.tu_tep_cau_hinh(df, duong_dan))
+
+    @staticmethod
+    def _nhan_gioi(gioi: str) -> str:
+        """Ten gioi tinh de hien tren hinh."""
+        return NHAN_GIOI_TINH.get(gioi, str(gioi).title())
+
+    @staticmethod
+    def _khoang_nam(bang: pd.DataFrame, cot_nam: str) -> str:
+        """Chuoi khoang nam ``dau-cuoi`` cua bang, dung trong tieu de."""
+        return f"{int(bang[cot_nam].min())}–{int(bang[cot_nam].max())}"
+
+    def ve_tuoi_tho(self, bang: pd.DataFrame) -> Figure:
+        """Hinh 1: duong tuoi tho luc sinh theo nam, tach nam va nu.
+        Tham so:
+            bang: bang tra ve tu PhanTichChiYTe.tinh_thay_doi.
+        Tra ve:
+            Doi tuong Figure, chua luu ra tep.
+        """
+        ts = self._phan_tich.tham_so
+        hinh = Figure(figsize=(8, 4.5))
+        truc = hinh.subplots()
+        for gioi, nhom in bang.groupby(ts.cot_gioi_tinh):
+            truc.plot(nhom[ts.cot_nam], nhom["tuoi_tho"], marker="o", markersize=3,
+                      label=self._nhan_gioi(gioi))
+        truc.set_title(f"Tuổi thọ lúc sinh của người Việt, {self._khoang_nam(bang, ts.cot_nam)}")
+        truc.set_xlabel("Năm")
+        truc.set_ylabel("Tuổi thọ lúc sinh (năm; trục tung không bắt đầu từ 0)")
+        truc.grid(alpha=0.3)
+        truc.legend(title="Giới tính")
+        return hinh
+
+    def ve_chi_y_te(self, bang: pd.DataFrame) -> Figure:
+        """Hinh 2: duong chi y te cong binh quan dau nguoi theo nam.
+        Tham so:
+            bang: bang tra ve tu PhanTichChiYTe.tinh_thay_doi.
+        Tra ve:
+            Doi tuong Figure, chua luu ra tep.
+        """
+        ts = self._phan_tich.tham_so
+        chi = bang.groupby(ts.cot_nam)["chi_y_te_cong_thuc"].mean()
+        hinh = Figure(figsize=(8, 4.5))
+        truc = hinh.subplots()
+        truc.plot(chi.index, chi.values, marker="o", markersize=3,
+                  label="Chi y tế công bình quân đầu người")
+        truc.set_ylim(bottom=0)
+        truc.set_title(f"Chi y tế công bình quân đầu người, {self._khoang_nam(bang, ts.cot_nam)}")
+        truc.set_xlabel("Năm")
+        truc.set_ylabel(ts.don_vi_chi)
+        truc.grid(alpha=0.3)
+        truc.legend()
+        return hinh
+
+    def ve_nam_tang_cham(self, bang_da_danh_dau: pd.DataFrame) -> Figure:
+        """Hinh 3: thay doi tuoi tho moi nam, danh dau nam tang cham du chi tang.
+        Moi giai tinh la mot khung. Duong ngang net dut la nguong phan vi; dau tron la nam
+        tuoi tho tang cham du chi tang; dau X la nam do co them DALY giam cham.
+
+        Tham so:
+            bang_da_danh_dau: bang tra ve tu PhanTichChiYTe.danh_dau_nam_tang_it.
+        Tra ve:
+            Doi tuong Figure, chua luu ra tep.
+        """
+        ts = self._phan_tich.tham_so
+        cac_gioi = list(bang_da_danh_dau.groupby(ts.cot_gioi_tinh).groups)
+        hinh = Figure(figsize=(6 * len(cac_gioi), 4.5), layout="constrained")
+        cac_truc = np.atleast_1d(hinh.subplots(1, len(cac_gioi), sharey=True))
+        for truc, gioi in zip(cac_truc, cac_gioi):
+            nhom = bang_da_danh_dau[bang_da_danh_dau[ts.cot_gioi_tinh] == gioi]
+            truc.plot(nhom[ts.cot_nam], nhom["thay_doi_tuoi_tho"], color="gray", linewidth=1,
+                      label="Thay đổi tuổi thọ so với năm trước")
+            truc.axhline(nhom["nguong_tuoi_tho_tang_it"].iloc[0], linestyle="--", color="black",
+                         linewidth=1, label=f"Ngưỡng phân vị {ts.phan_vi_nguong:.0%}")
+            chi_p3 = nhom[nhom["tang_cham_du_chi_tang"] & ~nhom["co_dong_thoi"]]
+            ca_hai = nhom[nhom["co_dong_thoi"]]
+            truc.scatter(chi_p3[ts.cot_nam], chi_p3["thay_doi_tuoi_tho"], marker="o", s=50,
+                         zorder=3, label="Tuổi thọ tăng chậm dù chi y tế tăng")
+            truc.scatter(ca_hai[ts.cot_nam], ca_hai["thay_doi_tuoi_tho"], marker="X", s=90,
+                         zorder=3, label="... và DALY giảm chậm")
+            truc.set_title(self._nhan_gioi(gioi))
+            truc.set_xlabel("Năm")
+            truc.grid(alpha=0.3)
+            truc.legend(fontsize=8)
+        cac_truc[0].set_ylabel("Thay đổi tuổi thọ so với năm trước (năm)")
+        hinh.suptitle("Những năm tuổi thọ tăng chậm dù chi y tế công tăng")
+        return hinh
