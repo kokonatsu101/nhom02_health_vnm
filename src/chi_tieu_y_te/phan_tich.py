@@ -3,6 +3,7 @@
 Mo-dun nay tra loi cau hoi: o nhung nam tuoi tho tang cham du chi y te cong
 binh quan dau nguoi tang, ganh nang benh tat co giam cham tuong ung hay khong,
 va moi nhom benh dong gop bao nhieu vao su thay doi do o nam va nu."""
+from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from pathlib import Path
