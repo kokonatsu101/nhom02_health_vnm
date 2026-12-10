@@ -100,3 +100,37 @@ class VeBieuDo:
         truc.grid(alpha=0.3)
         truc.legend()
         return hinh
+
+    def ve_nam_tang_cham(self, bang_da_danh_dau: pd.DataFrame) -> Figure:
+        """Hinh 3: thay doi tuoi tho moi nam, danh dau nam tang cham du chi tang.
+        Moi giai tinh la mot khung. Duong ngang net dut la nguong phan vi; dau tron la nam
+        tuoi tho tang cham du chi tang; dau X la nam do co them DALY giam cham.
+
+        Tham so:
+            bang_da_danh_dau: bang tra ve tu PhanTichChiYTe.danh_dau_nam_tang_it.
+        Tra ve:
+            Doi tuong Figure, chua luu ra tep.
+        """
+        ts = self._phan_tich.tham_so
+        cac_gioi = list(bang_da_danh_dau.groupby(ts.cot_gioi_tinh).groups)
+        hinh = Figure(figsize=(6 * len(cac_gioi), 4.5), layout="constrained")
+        cac_truc = np.atleast_1d(hinh.subplots(1, len(cac_gioi), sharey=True))
+        for truc, gioi in zip(cac_truc, cac_gioi):
+            nhom = bang_da_danh_dau[bang_da_danh_dau[ts.cot_gioi_tinh] == gioi]
+            truc.plot(nhom[ts.cot_nam], nhom["thay_doi_tuoi_tho"], color="gray", linewidth=1,
+                      label="Thay đổi tuổi thọ so với năm trước")
+            truc.axhline(nhom["nguong_tuoi_tho_tang_it"].iloc[0], linestyle="--", color="black",
+                         linewidth=1, label=f"Ngưỡng phân vị {ts.phan_vi_nguong:.0%}")
+            chi_p3 = nhom[nhom["tang_cham_du_chi_tang"] & ~nhom["co_dong_thoi"]]
+            ca_hai = nhom[nhom["co_dong_thoi"]]
+            truc.scatter(chi_p3[ts.cot_nam], chi_p3["thay_doi_tuoi_tho"], marker="o", s=50,
+                         zorder=3, label="Tuổi thọ tăng chậm dù chi y tế tăng")
+            truc.scatter(ca_hai[ts.cot_nam], ca_hai["thay_doi_tuoi_tho"], marker="X", s=90,
+                         zorder=3, label="... và DALY giảm chậm")
+            truc.set_title(self._nhan_gioi(gioi))
+            truc.set_xlabel("Năm")
+            truc.grid(alpha=0.3)
+            truc.legend(fontsize=8)
+        cac_truc[0].set_ylabel("Thay đổi tuổi thọ so với năm trước (năm)")
+        hinh.suptitle("Những năm tuổi thọ tăng chậm dù chi y tế công tăng")
+        return hinh
