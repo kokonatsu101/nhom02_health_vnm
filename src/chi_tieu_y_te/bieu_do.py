@@ -134,3 +134,40 @@ class VeBieuDo:
         cac_truc[0].set_ylabel("Thay đổi tuổi thọ so với năm trước (năm)")
         hinh.suptitle("Những năm tuổi thọ tăng chậm dù chi y tế công tăng")
         return hinh
+
+    def ve_dong_gop(self, dong_gop: pd.DataFrame) -> Figure:
+        """Hinh 4: dong gop cua tung nhom benh vao thay doi DALY, theo giai doan.
+
+        Moi giai tinh la mot khung; cot nhom theo giai doan, moi nhom benh mot kieu gach.
+        Gia tri am nghia la DALY giam.
+        Tham so:
+            dong_gop: bang tra ve tu PhanTichChiYTe.dong_gop_nhom_benh voi theo=["giai_doan"].
+        Tra ve:
+            Doi tuong Figure, chua luu ra tep.
+        """
+        ts = self._phan_tich.tham_so
+        cac_gioi = sorted(dong_gop[ts.cot_gioi_tinh].unique())
+        cac_giai_doan = sorted(dong_gop["giai_doan"].unique())
+        cac_nhom = self._phan_tich.cac_nhom_benh
+        be_rong = 0.8 / max(len(cac_nhom), 1)
+        hinh = Figure(figsize=(6 * len(cac_gioi), 4.5), layout="constrained")
+        cac_truc = np.atleast_1d(hinh.subplots(1, len(cac_gioi), sharey=True))
+        vi_tri = np.arange(len(cac_giai_doan))
+        for truc, gioi in zip(cac_truc, cac_gioi):
+            bang = dong_gop[dong_gop[ts.cot_gioi_tinh] == gioi]
+            for i, nhom in enumerate(cac_nhom):
+                gia_tri = (bang[bang[ts.cot_nhom_benh] == nhom].set_index("giai_doan")
+                           ["dong_gop_nhom_benh"].reindex(cac_giai_doan).fillna(0.0))
+                truc.bar(vi_tri + (i - (len(cac_nhom) - 1) / 2) * be_rong, gia_tri.values,
+                         width=be_rong, hatch=KIEU_GACH[i % len(KIEU_GACH)], edgecolor="black",
+                         label=NHAN_NHOM_BENH.get(nhom, nhom))
+            truc.axhline(0, color="black", linewidth=0.8)
+            truc.set_xticks(vi_tri, cac_giai_doan)
+            truc.set_title(self._nhan_gioi(gioi))
+            truc.set_xlabel("Giai đoạn")
+            truc.grid(axis="y", alpha=0.3)
+        cac_truc[0].set_ylabel(f"Thay đổi {ts.don_vi_daly}; âm = giảm")
+        hinh.legend(*cac_truc[0].get_legend_handles_labels(), loc="outside lower center",
+                    ncol=max(len(cac_nhom), 1), fontsize=9)
+        hinh.suptitle("Đóng góp của từng nhóm bệnh vào thay đổi DALY chuẩn hoá tuổi")
+        return hinh
