@@ -45,7 +45,7 @@ class VeBieuDo:
         Tra ve: 
             Doi tuong VeBieuDo san sang ve.
         Ngoai le:
-            CauHinhError: khi tep co cau hinh khong hop le
+            CauHinhError: khi tep co cau hinh khong hop le.
             BangRongError, ThieuCotError, CotRongError: khi bang sach khong hop le.
         """
         return cls(PhanTichChiYTe.tu_tep_cau_hinh(df, duong_dan))
@@ -171,3 +171,44 @@ class VeBieuDo:
                     ncol=max(len(cac_nhom), 1), fontsize=9)
         hinh.suptitle("Đóng góp của từng nhóm bệnh vào thay đổi DALY chuẩn hoá tuổi")
         return hinh
+
+    def ve_tat_ca(self, thu_muc_ra: str | Path) -> list[Path]:
+        """Ve bon hinh va luu thanh tep png trong thu muc dich.
+
+        Tham so:
+            thu_muc_ra: thu muc se chua cac tep png; tao moi neu chua co.
+        Tra ve:
+            Danh sach duong dan bon tep da luu, theo thu tu hinh 1 den hinh 4.
+        """
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        thay_doi = self._phan_tich.tinh_thay_doi()
+        bang = self._phan_tich.danh_dau_nam_tang_it(thay_doi)
+        dong_gop = self._phan_tich.dong_gop_nhom_benh(bang, ["giai_doan"])
+        cac_hinh = (self.ve_tuoi_tho(thay_doi), self.ve_chi_y_te(thay_doi),
+                    self.ve_nam_tang_cham(bang), self.ve_dong_gop(dong_gop))
+        duong_dan = []
+        for hinh, ten in zip(cac_hinh, TEN_TEP_HINH):
+            tep = thu_muc / ten
+            hinh.savefig(tep, dpi=self._phan_tich.tham_so.dpi_hinh, bbox_inches="tight")
+            logger.info("Da luu hinh %s", tep)
+            duong_dan.append(tep)
+        return duong_dan
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Ve cac bieu do ket qua va luu vao thu muc dich.
+
+    Tham so:
+        df: bang du lieu da lam sach.
+        thu_muc_ra: thu muc se chua cac tep png.
+
+    Tra ve:
+        Danh sach duong dan cac tep png da luu.
+
+    Ngoai le:
+        BangRongError: khi df rong.
+        ThieuCotError: khi df thieu cot bat buoc.
+        CotRongError: khi mot cot so lieu toan gia tri thieu.
+    """
+    return VeBieuDo.tu_tep_cau_hinh(df).ve_tat_ca(thu_muc_ra)
