@@ -10,7 +10,8 @@ import pandas as pd
 from matplotlib.figure import Figure
 
 from .lop_co_so import CauHinhError
-from .phan_tich import DUONG_DAN_CAU_HINH_MAC_DINH, PhanTichChiYTe
+from .cau_hinh import CauHinh
+from .phan_tich import PhanTichChiYTe
 
 logger = logging.getLogger(__name__)
 
@@ -36,20 +37,19 @@ class VeBieuDo:
             raise CauHinhError(f"dpi_hinh phai tu {DPI_TOI_THIEU} tro len.")
 
     @classmethod
-    def tu_tep_cau_hinh(cls, df: pd.DataFrame,
-                            duong_dan: str | Path = DUONG_DAN_CAU_HINH_MAC_DINH) -> "VeBieuDo":
+    def tu_cau_hinh(cls, df: pd.DataFrame, cau_hinh: CauHinh | None = None) -> "VeBieuDo":
         """Tao mot doi tuong tu bang sach va tep cau_hinh.yaml.
         Tham so: 
             df: bang du lieu da lam sach.
-            duong_dan: duong dan tuong doi toi tep cau hinh.
+            cau_hinh: cau hinh; None thi dung CauHinh.mac_dinh().
         Tra ve: 
             Doi tuong VeBieuDo san sang ve.
         Ngoai le:
             CauHinhError: khi tep co cau hinh khong hop le.
             BangRongError, ThieuCotError, CotRongError: khi bang sach khong hop le.
         """
-        return cls(PhanTichChiYTe.tu_tep_cau_hinh(df, duong_dan))
-
+        return cls(PhanTichChiYTe.tu_cau_hinh(df, cau_hinh))
+    
     @staticmethod
     def _nhan_gioi(gioi: str) -> str:
         """Ten gioi tinh de hien tren hinh."""
@@ -120,7 +120,7 @@ class VeBieuDo:
             truc.plot(nhom[ts.cot_nam], nhom["thay_doi_tuoi_tho"], color="gray", linewidth=1,
                       label="Thay đổi tuổi thọ so với năm trước")
             truc.axhline(nhom["nguong_tuoi_tho_tang_it"].iloc[0], linestyle="--", color="black",
-                         linewidth=1, label=f"Ngưỡng phân vị {ts.phan_vi_nguong:.0%}")
+                         linewidth=1, label=f"Ngưỡng phân vị {ts.phan_vi_tang_it:.0%}")
             chi_p3 = nhom[nhom["tang_cham_du_chi_tang"] & ~nhom["co_dong_thoi"]]
             ca_hai = nhom[nhom["co_dong_thoi"]]
             truc.scatter(chi_p3[ts.cot_nam], chi_p3["thay_doi_tuoi_tho"], marker="o", s=50,
@@ -211,4 +211,4 @@ def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
         ThieuCotError: khi df thieu cot bat buoc.
         CotRongError: khi mot cot so lieu toan gia tri thieu.
     """
-    return VeBieuDo.tu_tep_cau_hinh(df).ve_tat_ca(thu_muc_ra)
+    return VeBieuDo.tu_cau_hinh(df).ve_tat_ca(thu_muc_ra)
