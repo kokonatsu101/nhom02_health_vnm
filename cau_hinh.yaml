@@ -27,11 +27,50 @@ nguon:
     loai: csv
     duong_dan: data/raw/IHME-GBD_2023_DATA-5f64631d-1.csv
     bat_buoc: true
+    cot_hang_so:
+      - ma_nhom_dan_so
+      - ten_nhom_dan_so
+      - ma_thuoc_do
+      - ten_thuoc_do
+      - ma_dia_diem
+      - ten_dia_diem
+    cot_so_sanh_khong_phan_biet_hoa_thuong:
+      - ten_nhom_dan_so
+      - ten_thuoc_do
+      - ten_dia_diem
+      - gioi_tinh
+      - nhom_tuoi
+      - nhom_benh
+      - loai_chi_so
+
   who:
     ten: "WHO GHO - chi so suc khoe Viet Nam"
     loai: csv
     duong_dan: data/raw/health_indicators_vnm.csv
     bat_buoc: true
+    loc:
+      ma_quoc_gia: VNM
+    loai_chieu_gioi: SEX
+    gioi_tinh_chung: chung
+    chi_so_bat_buoc:
+      - tuoi_tho
+      - chi_y_te_cong_binh_quan_usd
+    chi_so_theo_nam:
+      - chi_y_te_cong_binh_quan_usd
+      - chi_y_te_binh_quan_usd
+    hau_to:
+      gia_tri_so_who: ""
+      gia_tri_chuoi_who: "_chuoi_who"
+      can_duoi_who: "_can_duoi_who"
+      can_tren_who: "_can_tren_who"
+    cot_so_sanh_khong_phan_biet_hoa_thuong:
+      - ten_chi_so_who
+      - ten_khu_vuc
+      - ten_quoc_gia
+      - ten_chieu
+      - loai_chieu
+      - gioi_tinh
+
   chi_so_gia:
     ten: "Chi so gia (GDP deflator) - bang tra ngoai"
     loai: csv
@@ -42,21 +81,79 @@ tham_so:
   seed: 2026
   nam_bat_dau: 2000
   nam_ket_thuc: 2023
-  nam_goc_gia: 2023               # nam lam moc khi quy doi chi tieu ve gia co dinh
-  so_nam_moi_giai_doan: 5         # do dai moi giai doan khi phan ra dong gop nhom benh
-  phan_vi_tang_it: 0.25           # nguong phan vi cua thay doi tuoi tho, tinh rieng theo gioi
-  phan_vi_giam_it: 0.25           # nguong phan vi cua muc giam DALY
+  nam_goc_gia: 2023
+  so_nam_moi_giai_doan: 5
+  phan_vi_tang_it: 0.25
+  phan_vi_giam_it: 0.25
   dpi: 150
-  nhom_benh_tong: tat_ca          # nhom tong, khong ve nhu mot nhom benh thanh phan
+  nhom_benh_tong: tat_ca
   gioi_tinh_ve: [nam, nu]
+  nam_loai_tru: []
+  sai_so_mau_so: 0.000000001
+  so_chu_so_lam_tron: 4
+  dieu_chinh_gia: false
 
-cot:                              # cot bat buoc cua tung bang sau khi doi ten
-  gbd: [nam, gioi_tinh, nhom_tuoi, nhom_benh, loai_chi_so, gia_tri_gbd]
-  who: [ma_chi_so_who, nam, ma_chieu, gia_tri_so_who]
-  chi_so_gia: [nam, chi_so_gia]
-  bieu_do: [nam, gioi_tinh, nhom_benh, tuoi_tho, chi_y_te_cong_binh_quan_usd, daly_chuan_hoa_tuoi]
+  bieu_do:
+    ten_tep:
+      - h1_tuoi_tho.png
+      - h2_chi_y_te_cong.png
+      - h3_nam_tang_cham.png
+      - h4_dong_gop_nhom_benh.png
+    nhan_gioi_tinh:
+      nam: "Nam"
+      nu: "Nữ"
+      chung: "Chung"
+    nhan_nhom_benh:
+      truyen_nhiem: "Truyền nhiễm, mẹ - sơ sinh, dinh dưỡng"
+      khong_lay: "Không lây nhiễm"
+      chan_thuong: "Chấn thương"
 
-doi_ten_cot:                      # ten goc -> ten bien thong nhat
+cot:
+  gbd:
+    - nam
+    - gioi_tinh
+    - nhom_tuoi
+    - nhom_benh
+    - loai_chi_so
+    - gia_tri_gbd
+  who:
+    - ma_chi_so_who
+    - nam
+    - ma_chieu
+    - loai_chieu
+    - gia_tri_so_who
+  chi_so_gia:
+    - nam
+    - chi_so_gia
+  lam_sach:
+    - nguon
+    - nam
+  so_gbd:
+    - gia_tri_gbd
+    - can_duoi_gbd
+    - can_tren_gbd
+  so_who:
+    - gia_tri_so_who
+    - can_duoi_who
+    - can_tren_who
+  so_gia:
+    - chi_so_gia
+  phan_tich:
+    - nam
+    - gioi_tinh
+    - nhom_benh
+    - tuoi_tho
+    - chi_y_te_cong_binh_quan_usd
+    - daly_chuan_hoa_tuoi
+  bieu_do:
+    - nam
+    - gioi_tinh
+    - nhom_benh
+    - tuoi_tho
+    - chi_y_te_cong_binh_quan_usd
+    - daly_chuan_hoa_tuoi
+
+doi_ten_cot:
   gbd:
     population_group_id: ma_nhom_dan_so
     population_group_name: ten_nhom_dan_so
@@ -76,6 +173,7 @@ doi_ten_cot:                      # ten goc -> ten bien thong nhat
     val: gia_tri_gbd
     upper: can_tren_gbd
     lower: can_duoi_gbd
+
   who:
     "GHO (CODE)": ma_chi_so_who
     "GHO (DISPLAY)": ten_chi_so_who
@@ -94,15 +192,19 @@ doi_ten_cot:                      # ten goc -> ten bien thong nhat
     Value: gia_tri_chuoi_who
     Low: can_duoi_who
     High: can_tren_who
-  chi_so_gia: {}                  # bo sung neu ten cot goc khac nam, chi_so_gia
 
-chi_so_who:                       # ten bien -> ma chi so can loc tu tep WHO
+  chi_so_gia: {}
+
+chi_so_who:
   tuoi_tho: WHOSIS_000001
   tuoi_tho_khoe_manh: WHOSIS_000002
   chi_y_te_cong_binh_quan_usd: GHED_GGHE-D_pc_US_SHA2011
   chi_y_te_binh_quan_usd: GHED_CHE_pc_US_SHA2011
 
 loc_gbd:
+  ten_nhom_dan_so: All Population
+  ten_thuoc_do: DALYs (Disability-Adjusted Life Years)
+  ten_dia_diem: Viet Nam
   nhom_tuoi: Age-standardized
   loai_chi_so: Rate
 
@@ -131,7 +233,5 @@ phan_tich:
       theo: [nam, gioi_tinh]
 
 nhan_bieu_do:
-  # Nhan nay danh cho cot chi_y_te_cong_binh_quan_usd goc.
-  # Neu ve chi_y_te_cong_thuc, can ghi ro gia co dinh va nam goc sau khi quy doi.
   don_vi_chi_y_te: "US$ bình quân đầu người"
   don_vi_daly: "DALY trên 100.000 dân"
