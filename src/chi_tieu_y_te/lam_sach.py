@@ -275,8 +275,8 @@ class BuocDongBoGioiTinh(BuocLamSach):
 
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chep ten_chieu sang gioi_tinh o dong WHO co chieu la gioi tinh
-        Dong WHO duoc coi la phan theo gioi neu loai_chieu bang nguon.who.loai_chieu_gioi
-+       trong cau hinh (vd "SEX")
+        Dong WHO duoc coi la phan theo gioi neu loai_chieu bang nguon.who.loai_chieu_gioi       
+        trong cau hinh (vd "SEX")
         Cac chieu khac (Total, Rural, nhom tuoi) khong bi chep. Nhan duoc chuan hoa o buoc sau
         Tham so: df: bang da xu ly thieu
         Tra ve: bang moi co gioi_tinh duoc bo sung cho cac dong WHO phan theo gioi
@@ -346,6 +346,31 @@ class BuocLocMocNam(BuocLamSach):
                   "(nam qua khu xa hoac nam uoc tinh tuong lai khong thuoc pham vi de tai)")
         return ket
 
+class BuocLocChiSo(BuocLamSach):
+    """Giu cac dong can cho cau hoi; chi so WHO trong chi_so_who va dong GBD theo loc_gbd"""
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Loai dong WHO co ma chi so khong khai bao va dong GBD khong khop dieu kien loc
+        Tham so: df: bang da loc moc nam
+        Tra ve: Bang moi chi con dong cua 4 chi so WHO va DALY chuan hoa tuoi (Rate) cua GBD
+        Ngoai le: ThieuCotError: khi thieu cot ma_chi_so_who hoac cot dieu kien loc GBD"""
+        loc_gbd = self._ch.loc_gbd_sau_nap()
+        loc_who = self._ch.loc_who
+        self._yeu_cau_cot(df, [COT_MA_CHI_SO_WHO, *loc_gbd, *loc_who])
+        la_who = df[COT_MA_CHI_SO_WHO].notna()
+        giu_who = la_who & df[COT_MA_CHI_SO_WHO].isin(self._ch.ma_chi_so_who)
+        for cot, gia_tri in loc_who.items():
+            giu_who &= df[cot].eq(gia_tri).fillna(False).astype(bool) 
+        giu_gbd = ~la_who
+        for cot, gia_tri in loc_gbd.items():
+            giu_gbd &= df[cot].eq(gia_tri).fillna(False).astype(bool)
+        giu = giu_who | giu_gbd
+        ket = df.loc[giu].copy()
+        self._ghi(len(df), len(ket),
+                  f"giu {int(giu_who.sum())} dong WHO cua {len(self._ch.ma_chi_so_who)} chi so "
+                  f"trong cau hinh khop {loc_who} va {int(giu_gbd.sum())} dong GBD khop {loc_gbd}; "
+                  "cac chi so va nhom tuoi khac khong dung cho cau hoi")
+        return ket
+
 class BuocDoiChieuKhoa(BuocLamSach):
     """Doi chieu khoa nam giua 2 nguon, gan co nhung khong loai dong khong khop"""
 
@@ -379,7 +404,8 @@ class BuocKiemTraDuChiSo(BuocLamSach):
             LoiDuAn: khi thieu so do cua chi so WHO bat buoc hoac nhom benh chuan"""
         self._yeu_cau_cot(df, [COT_MA_CHI_SO_WHO, COT_NHOM_BENH, *COT_GIA_TRI])
         co_who = set(df.loc[df[COT_GIA_TRI_SO_WHO].notna(), COT_MA_CHI_SO_WHO])
-        thieu_who = [ma for ma in self._ch.ma_chi_so_who if ma not in co_who]
+        ma_bat_buoc = [self._ch.chi_so_who()[ten] for ten in self._ch.chi_so_bat_buoc]
+        thieu_who = [ma for ma in ma_bat_buoc if ma not in co_who]
         nhan_chuan = set(self._ch.quy_tac_chuan_hoa.get(COT_NHOM_BENH, {}).values())
         co_benh = set(df.loc[df[COT_GIA_TRI_GBD].notna(), COT_NHOM_BENH])
         thieu_benh = sorted(nhan_chuan - co_benh)
@@ -387,7 +413,7 @@ class BuocKiemTraDuChiSo(BuocLamSach):
             raise LoiDuAn(f"Thieu so do sau khi lam sach: chi so WHO {thieu_who or 'du'}, "
                           f"nhom benh {thieu_benh or 'du'}.")
         self._ghi(len(df), len(df),
-                  f"du {len(self._ch.ma_chi_so_who)} chi so WHO bat buoc va {len(nhan_chuan)} "
+                  f"du {len(ma_bat_buoc)} chi so WHO bat buoc va {len(nhan_chuan)} "
                   "nhan nhom benh chuan; khong doi du lieu")
         return df
     
