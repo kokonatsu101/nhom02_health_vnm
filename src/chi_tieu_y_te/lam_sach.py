@@ -36,6 +36,13 @@ COT_BAT_BUOC = (COT_NAM, COT_GIOI_TINH, COT_NHOM_BENH, COT_MA_CHI_SO_WHO, COT_TE
                 COT_GIA_TRI_SO_WHO, COT_GIA_TRI_GBD)
 COT_KHONG_DUOC_TOAN_THIEU = (COT_NAM, COT_GIA_TRI_SO_WHO, COT_GIA_TRI_GBD)
 KIEU_DICH = {COT_NAM: "int", **{cot: "float" for cot in NHOM_COT_WHO + NHOM_COT_GBD}}
+COT_LOAI_CHIEU = "loai_chieu"
+
+
+def kieu_dich_tu_cau_hinh(ch: CauHinh) -> dict[str, str]:
+    """Kieu dich cua tung cot: nam la int, cac cot so trong cot.so_who/so_gbd/so_gia la float"""
+    cot_so = ch.cot_bat_buoc("so_who") + ch.cot_bat_buoc("so_gbd") + ch.cot_bat_buoc("so_gia")
+    return {COT_NAM: "int", **{cot: "float" for cot in cot_so}}
 
 class BuocLamSach(ABC):
     """Giao dien chung cua mot buoc lam sach
@@ -204,7 +211,7 @@ class BuocChuanHoaKieu(BuocLamSach):
         vao = len(df)
         ket = df.copy()
         chi_tiet = []
-        for cot, kieu in KIEU_DICH.items():
+        for cot, kieu in kieu_dich_tu_cau_hinh(self._ch).items():
             if cot not in ket.columns:
                 continue
             moi = self.chuyen_cot(ket[cot], kieu)
