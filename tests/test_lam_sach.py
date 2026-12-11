@@ -11,29 +11,59 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from chi_tieu_y_te.cau_hinh import CauHinh  
-from chi_tieu_y_te.lam_sach import (BuocChuanHoaKieu, BuocLamSach, QuyTrinhLamSach,  # noqa: E402
-                              lam_sach, thong_ke_lam_sach)
-from chi_tieu_y_te.lop_co_so import (BangRongError, CotRongError, LoiDuAn,  # noqa: E402
-                               ThieuCotError)
+from chi_tieu_y_te.lam_sach import lam_sach, thong_ke_lam_sach
+from chi_tieu_y_te.lop_co_so import (BangRongError, CotRongError, LoiDuAn, ThieuCotError)
 
 THU_MUC_MAU = Path(__file__).resolve().parent / "du_lieu_mau"
-CHI_SO_CON_LAI = [0, 1, 2, 3, 5, 6, 10, 11, 12, 13, 14, 16]
+YAML_MAU = THU_MUC_MAU / "cau_hinh_mau.yaml"
+COT = ["nam", "gioi_tinh", "nhom_benh", "gia_tri_gbd", "can_duoi_gbd", 
+       "can_tren_gbd", "ma_chi_so_who", "ten_chieu", "gia_tri_so_who", 
+       "gia_tri_chuoi_who", "can_duoi_who", "can_tren_who"]
 
+TUOI_THO, CHI_YTE = "WHOSIS_000001", "GHED_GGHE-D_pc_US_SHA2011"
+RAC = ["abc", "No", "", " ", "10 to 50", "NaN", "--"]
+
+def _who(ma, nam, chieu, so, chuoi, duoi=None, tren=None):
+    """Tao mot dong WHO (cot GBD de trong)."""
+    return [nam, None, None, None, None, None, ma, chieu, so, chuoi, duoi, tren]
+
+def _gbd(nam, gioi, benh, val, duoi, tren):
+    """Tao mot dong GBD (cot WHO de trong)."""
+    return [nam, gioi, benh, val, duoi, tren] + [None] * 6
 
 @pytest.fixture(autouse=True)
 def dung_cau_hinh_mau(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tro cac ham vo cong khai sang cau_hinh_mau.yaml thay vi cau_hinh.yaml that."""
-    monkeypatch.setenv("CAU_HINH_YAML", str(THU_MUC_MAU / "cau_hinh_mau.yaml"))
+    monkeypatch.setenv("CAU_HINH_YAML", str(YAML_MAU))
 
 @pytest.fixture
 def df_mau() -> pd.DataFrame:
-    """Bang mau doc o dang chuoi, giong bang ma nap.py giao cho lam_sach."""
-    return pd.read_csv(THU_MUC_MAU / "ten_file.csv", dtype=str)
+    """Bang mau nho, dap so tinh tay o test_thong_ke_lam_sach_so_tay (chi so dong 0-10).
+
+    Dong 1 trung dong 0; dong 2 thieu so nhung chuoi la 12.5; dong 3 co khoang trang va
+    can_duoi_who = "high"; dong 4 chi co chu "No"; dong 5 nam 1980; dong 10 gia_tri_gbd = "abc".
+    Con lai sau lam sach: chi so 0, 2, 3, 6, 7, 8, 9.
+    """
+    benh = "Communicable, maternal, neonatal, and nutritional diseases"
+    dong = [
+        _who(TUOI_THO, "2000", "Both sexes", "60.5", "60.5", "58.0", "63.0"),
+        _who(TUOI_THO, "2000", "Both sexes", "60.5", "60.5", "58.0", "63.0"),
+        _who(CHI_YTE, "2001", None, None, "12.5"),
+        _who(TUOI_THO, " 2001", "Female ", "62.9", "62.9", "high", "65.2"),
+        _who(TUOI_THO, "2002", "Male", None, "No"),
+        _who(TUOI_THO, "1980", "Both sexes", "55.0", "55.0", "52.0", "58.0"),
+        _gbd("2000", "Both", "All causes", "5000.5", "4800.0", "5200.0"),
+        _gbd("2000", "Male", "Injuries", "300.2", "280.0", "320.0"),
+        _gbd("2001", "Female", "Non-communicable diseases", "2500.7", "2400.0", "2600.0"),
+        _gbd("2001", "Female", benh, "1200.3", "1100.0", "1300.0"),
+        _gbd("2001", "Male", "Injuries", "abc", "1.0", "2.0"),
+    ]
+    return pd.DataFrame(dong, columns=COT, dtype=object)
 
 @pytest.fixture
 def cau_hinh() -> CauHinh:
     """Doi tuong CauHinh doc tu cau_hinh_mau.yaml."""
-    return CauHinh.tu_tep(THU_MUC_MAU / "cau_hinh_mau.yaml")
+    return CauHinh.tu_tep(YAML_MAU)
 
 def test_lam_sach_thuong(df_mau: pd.DataFrame) -> None:
     """Truong hop thuong: con 12 dong, dung kieu, nhan da chuan hoa, nam trong moc."""
