@@ -420,10 +420,12 @@ class BuocKiemTraDuChiSo(BuocLamSach):
 class QuyTrinhLamSach:
     """Chay tuan tu danh sach BuocLamSach tren 1 bang du lieu"""
 
-    def __init__(self, cac_buoc: Sequence[BuocLamSach]) -> None:
+    def __init__(self, cac_buoc: Sequence[BuocLamSach], 
+                 cot_bat_buoc: Sequence[str] = COT_BAT_BUOC) -> None:
         """Khoi tao quy trinh (quan he chua: nhan cac buoc qua __init__)
         Tham so: cac_buoc: cac buoc theo dung thu tu thuc thi"""
         self._cac_buoc = list(cac_buoc)
+        self._cot_bat_buoc = list(cot_bat_buoc)
 
     @classmethod
     def tu_cau_hinh(cls, ch: CauHinh) -> QuyTrinhLamSach:
@@ -432,7 +434,7 @@ class QuyTrinhLamSach:
         Tra ve: QuyTrinhLamSach gom: loai trung, ep kieu, xu ly thieu, dong bo gioi tinh,
         chuan hoa danh muc, loc moc nam, doi chieu khoa"""
         return cls([BuocLoaiTrung(ch), BuocChuanHoaKieu(ch), BuocXuLyThieu(ch),BuocDongBoGioiTinh(ch), 
-                    BuocChuanHoaDanhMuc(ch), BuocLocMocNam(ch), BuocDoiChieuKhoa(ch), BuocKiemTraDuChiSo(ch)])
+                    BuocChuanHoaDanhMuc(ch), BuocLocMocNam(ch), BuocDoiChieuKhoa(ch), BuocKiemTraDuChiSo(ch)], ch.cot_bat_buoc("lam_sach"))
 
     def chay(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chay lan luot cac buoc tren ban sao cua df; khong sua df dau vao
@@ -445,7 +447,7 @@ class QuyTrinhLamSach:
             CotRongError: khi cot nam, gia_tri_so_who hoac gia_tri_gbd toan thieu"""
         if df.empty:
             raise BangRongError()
-        thieu = [cot for cot in COT_BAT_BUOC if cot not in df.columns]
+        thieu = [cot for cot in self._cot_bat_buoc if cot not in df.columns]
         if thieu: 
             raise ThieuCotError(thieu)
         if not df.index.is_unique:
@@ -499,7 +501,7 @@ class DemSuaDoi:
             LoiDuAn: khi chi so dong cua truoc khong duy nhat (khong the so sanh theo chi so)"""
         if truoc.empty:
             raise BangRongError()
-        thieu = [cot for cot in COT_BAT_BUOC if cot not in truoc.columns]
+        thieu = [cot for cot in ch.cot_bat_buoc("lam_sach") if cot not in truoc.columns]
         if thieu:
             raise ThieuCotError(thieu)
         thieu_sau = [cot for cot in ch.quy_tac_chuan_hoa if cot not in sau.columns]
@@ -519,7 +521,9 @@ class DemSuaDoi:
         return int(khoa.duplicated().sum())
 
     @staticmethod
-    def dem_gia_tri_thieu(khoa_duy_nhat: pd.DataFrame) -> int:
+    def dem_gia_tri_thieu(khoa_duy_nhat: pd.DataFrame,
+                          nhom_who: Sequence[str] = NHOM_COT_WHO,
+                          nhom_gbd: Sequence[str] = NHOM_COT_GBD) -> int:
         """Dem o thieu o cac cot do luong cua nguon cua tung dong
         Tham so: khoa_duy_nhat: bang chuan bi, khong con dong trung
         Tra ve: Tong so o thieu (cot nao khong co trong bang thi bo qua)"""
@@ -528,18 +532,19 @@ class DemSuaDoi:
         else:
             la_who = pd.Series(False, index=khoa_duy_nhat.index)
         tong = 0
-        for nhom, mat_na in ((NHOM_COT_WHO, la_who), (NHOM_COT_GBD, ~la_who)):
+        for nhom, mat_na in ((nhom_who, la_who), (nhom_gbd, ~la_who)):
             cot = [c for c in nhom if c in khoa_duy_nhat.columns]
             tong += int(khoa_duy_nhat.loc[mat_na, cot].isna().sum().sum())
         return tong
 
     @staticmethod
-    def dem_kieu_sai(khoa_duy_nhat: pd.DataFrame) -> int:
+    def dem_kieu_sai(khoa_duy_nhat: pd.DataFrame,
+                     kieu_dich: dict[str, str] = KIEU_DICH) -> int:
         """Dem o sai kieu, dung chinh ham chuyen cua BuocChuanHoaKieu
         Tham so: khoa_duy_nhat: bang chuan bi, khong con dong trung
         Tra ve: Tong so o khong chuyen duoc sang kieu dich, cong so o so duoc trich tu chuoi"""
         tong = 0
-        for cot, kieu in KIEU_DICH.items():
+        for cot, kieu in kieu_dich.items():
             if cot in khoa_duy_nhat.columns:
                 goc = khoa_duy_nhat[cot]
                 moi = BuocChuanHoaKieu.chuyen_cot(goc, kieu)
@@ -575,9 +580,9 @@ class DemSuaDoi:
         khoa_dn = khoa.loc[~la_trung]
         truoc_dn = self._truoc.loc[~la_trung]
         return {
-            "gia_tri_thieu": self.dem_gia_tri_thieu(khoa_dn),
+            "gia_tri_thieu": self.dem_gia_tri_thieu(khoa_dn, self._ch.cot_bat_buoc("so_who"), self._ch.cot_bat_buoc("so_gbd")),
             "ban_ghi_trung": self.dem_ban_ghi_trung(khoa),
-            "kieu_sai": self.dem_kieu_sai(khoa_dn),
+            "kieu_sai": self.dem_kieu_sai(khoa_dn, kieu_dich_tu_cau_hinh(self._ch)),
             "danh_muc_chuan_hoa": self.dem_danh_muc_chuan_hoa(
                 truoc_dn, self._sau, list(self._ch.quy_tac_chuan_hoa)),
         }
