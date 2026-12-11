@@ -5,18 +5,18 @@ binh quan dau nguoi tang, ganh nang benh tat co giam cham tuong ung hay khong,
 va moi nhom benh dong gop bao nhieu vao su thay doi do o nam va nu."""
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
-from pathlib import Path
+
+from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 import logging
 
 from .cau_hinh import CauHinh
-from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError, CauHinhError
+from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError
 
 logger = logging.getLogger(__name__)
 
-DUONG_DAN_CAU_HINH_MAC_DINH = "cau_hinh.yaml"
+
 CAC_THONG_KE_MO_TA = {
     "mean": "trung_binh",
     "median": "trung_vi",
@@ -27,7 +27,7 @@ CAC_THONG_KE_MO_TA = {
 
 @dataclass(frozen=True)
 class ThamSoPhanTich:
-    """Tham so cua khau phan tich,  doc tu muc ``phan_tich`` trong cau_hinh.yaml"""
+    """Tham so cua khau phan tich, dung tu cac muc trong cau_hinh.yaml"""
     cot_nam: str
     cot_gioi_tinh: str
     cot_nhom_benh: str
@@ -40,36 +40,52 @@ class ThamSoPhanTich:
     gioi_tinh: tuple[str, ...]
     nam_loai_tru: tuple[int, ...]
     cac_giai_doan: tuple[tuple[int, int], ...]
-    phan_vi_nguong: float
+    phan_vi_tang_it: float
+    phan_vi_giam_it: float
     sai_so_mau_so: float
     so_chu_so_lam_tron: int
     don_vi_chi: str
     don_vi_daly: str
     dpi_hinh: int
 
+    @staticmethod
+    def chia_giai_doan(dau: int, cuoi: int, do_dai: int) -> tuple[tuple[int, int], ...]:
+        """Chia [dau, cuoi] thanh cac giai doan do_dai nam, giai doan cuoi co the ngan hon."""
+        return tuple((d, min(d + do_dai - 1, cuoi)) for d in range(dau, cuoi + 1, do_dai))
+
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: CauHinh) -> "ThamSoPhanTich":
         """Dung tham so tu doi tuong cau hinh
         Tham so: 
-            cau_hinh: doi tuong CauHinh da duoc kiem tra, co thuoc tinh "phan tich
+            cau_hinh: doi tuong CauHinh da duoc kiem tra
         Tra ve:
             Doi tuong ThamSoPhanTich bat bien
         Ngoai le:
-            LoiDuAn: khi muc "phan tich" sai khoa, phan vi ngoai (0,1) 
-                     hoac thieu nam goc khi co cot chi so gia
+            CauHinhError: khi cau hinh thieu khoa can cho phan tich
         """
-        muc = dict(cau_hinh.tham_so_phan_tich)
-        for khoa in ("gioi_tinh", "nam_loai_tru"):
-            muc[khoa] = tuple(muc.get(khoa) or ())
-        muc["cac_giai_doan"] = tuple(tuple(g) for g in muc.get("cac_giai_doan") or ())
-        ten_truong = [f.name for f in fields(cls)]
-        thieu = [t for t in ten_truong if t not in muc]
-        if thieu:
-            raise CauHinhError("Muc 'phan tich' thieu khoa " + ",".join(thieu) + ".")
-        tham_so = cls(**{t: muc[t] for t in ten_truong})
-        if tham_so.cot_chi_so_gia and tham_so.nam_goc_gia is None:
-            raise CauHinhError("Co cot_chi_so_gia thi phai khai bao nam_goc_gia.")
-        return tham_so
+        dau, cuoi = cau_hinh.khoang_nam
+        return cls(
+            cot_nam="nam",
+            cot_gioi_tinh="gioi_tinh",
+            cot_nhom_benh="nhom_benh",
+            cot_tuoi_tho="tuoi_tho",
+            cot_chi_cong="chi_y_te_cong_binh_quan_usd",
+            cot_daly="daly_chuan_hoa_tuoi",
+            cot_chi_so_gia=None,  # nap chua doc nguon chi_so_gia
+            nam_goc_gia=cau_hinh.tham_so("nam_goc_gia"),
+            nhom_benh_tong=cau_hinh.tham_so("nhom_benh_tong"),
+            gioi_tinh=tuple(cau_hinh.tham_so("gioi_tinh_ve")),
+            nam_loai_tru=tuple(cau_hinh.tham_so("nam_loai_tru") or ()),
+            cac_giai_doan=cls.chia_giai_doan(dau, cuoi,
+                                             cau_hinh.tham_so("so_nam_moi_giai_doan")),
+            phan_vi_tang_it=cau_hinh.tham_so("phan_vi_tang_it"),
+            phan_vi_giam_it=cau_hinh.tham_so("phan_vi_giam_it"),
+            sai_so_mau_so=float(cau_hinh.tham_so("sai_so_mau_so")),
+            so_chu_so_lam_tron=cau_hinh.tham_so("so_chu_so_lam_tron"),
+            don_vi_chi=cau_hinh.nhan_bieu_do("don_vi_chi_y_te"),
+            don_vi_daly=cau_hinh.nhan_bieu_do("don_vi_daly"),
+            dpi_hinh=cau_hinh.dpi,
+        )
 
     @property
     def cot_so_lieu(self) -> list[str]:
