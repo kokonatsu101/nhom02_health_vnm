@@ -1,3 +1,5 @@
+"""Cac buoc lam sach bang du lieu xep chong GBD + WHO va ham dem thong ke lam sach"""
+
 from __future__ import annotations
 
 import logging
@@ -213,7 +215,7 @@ class BuocChuanHoaKieu(BuocLamSach):
         if COT_GIA_TRI_CHUOI_WHO in ket.columns:
             cuu = self.trich_tu_chuoi(ket[COT_GIA_TRI_SO_WHO], ket[COT_GIA_TRI_CHUOI_WHO])
             if cuu.notna().any():
-                chi_tiet.append(f"{COT_GIA_TRI_SO_WHO}: trich {int(cuu.notna().sum())} so"
+                chi_tiet.append(f"{COT_GIA_TRI_SO_WHO}: trich {int(cuu.notna().sum())} so "
                                 f"tu {COT_GIA_TRI_CHUOI_WHO} tu chuoi")
             ket[COT_GIA_TRI_SO_WHO] = ket[COT_GIA_TRI_SO_WHO].fillna(cuu)
         for cot in COT_KHONG_DUOC_TOAN_THIEU:
@@ -398,8 +400,8 @@ class QuyTrinhLamSach:
         Tham so: ch: doi tuong cau hinh
         Tra ve: QuyTrinhLamSach gom: loai trung, ep kieu, xu ly thieu, dong bo gioi tinh,
         chuan hoa danh muc, loc moc nam, doi chieu khoa"""
-        return cls([BuocLoaiTrung(ch), BuocChuanHoaKieu(ch), BuocXuLyThieu(ch),
-                    BuocDongBoGioiTinh(ch), BuocChuanHoaDanhMuc(ch), BuocLocMocNam(ch), BuocDoiChieuKhoa(ch)])
+        return cls([BuocLoaiTrung(ch), BuocChuanHoaKieu(ch), BuocXuLyThieu(ch),BuocDongBoGioiTinh(ch), 
+                    BuocChuanHoaDanhMuc(ch), BuocLocMocNam(ch), BuocDoiChieuKhoa(ch), BuocKiemTraDuChiSo(ch)])
 
     def chay(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chay lan luot cac buoc tren ban sao cua df; khong sua df dau vao
@@ -555,7 +557,8 @@ def cau_hinh_mac_dinh() -> CauHinh:
     neu khong thi dung cau_hinh.yaml o thu muc
     Tra ve: Doi tuong CauHinh da kiem tra
     Ngoai le: CauHinhError: khi khong doc duoc hoac noi dung cau hinh khong hop le"""
-    return CauHinh.tu_tep(os.environ.get("CAU_HINH_YAML", "cau_hinh.yaml"))
+    duong_dan = os.environ.get("CAU_HINH_YAML")
+    return CauHinh.tu_tep(duong_dan) if duong_dan else CauHinh.mac_dinh()
 
 def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
     """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
