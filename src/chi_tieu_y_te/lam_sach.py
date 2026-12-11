@@ -275,18 +275,16 @@ class BuocDongBoGioiTinh(BuocLamSach):
 
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Chep ten_chieu sang gioi_tinh o dong WHO co chieu la gioi tinh
-        Mot ten_chieu duoc coi la gioi tinh neu no nam o trong quy tac chuan hoa
-        cua cot gioi_tinh trong cau hinh (VD: "Both sexes", "Male", "Female")
+        Dong WHO duoc coi la phan theo gioi neu loai_chieu bang nguon.who.loai_chieu_gioi
++       trong cau hinh (vd "SEX")
         Cac chieu khac (Total, Rural, nhom tuoi) khong bi chep. Nhan duoc chuan hoa o buoc sau
         Tham so: df: bang da xu ly thieu
         Tra ve: bang moi co gioi_tinh duoc bo sung cho cac dong WHO phan theo gioi
-        Ngoai le: ThieuCotError: khi thieu cot gioi_tinh hoac ten_chieu"""
-        self._yeu_cau_cot(df, [COT_GIOI_TINH, COT_TEN_CHIEU])
+        Ngoai le: ThieuCotError: khi thieu cot gioi_tinh, ten_chieu hoac loai_chieu"""
+        self._yeu_cau_cot(df, [COT_GIOI_TINH, COT_TEN_CHIEU, COT_LOAI_CHIEU])
         ket = df.copy()
-        quy_tac = self._ch.quy_tac_chuan_hoa.get(COT_GIOI_TINH, {})
-        tra = BuocChuanHoaDanhMuc.tao_bang_tra(quy_tac)
-        nhan = ket[COT_TEN_CHIEU].astype("string").str.strip().str.casefold()
-        la_gioi = (ket[COT_GIOI_TINH].isna() & nhan.isin(list(tra))).fillna(False)
+        loai = ket[COT_LOAI_CHIEU].astype("string").str.strip()
+        la_gioi = (ket[COT_GIOI_TINH].isna() & loai.eq(self._ch.loai_chieu_gioi)).fillna(False)
         la_gioi = la_gioi.astype(bool)
         ket[COT_GIOI_TINH] = ket[COT_GIOI_TINH].astype(object)
         ket.loc[la_gioi, COT_GIOI_TINH] = ket.loc[la_gioi, COT_TEN_CHIEU]
