@@ -92,6 +92,60 @@ class ThamSoPhanTich:
         """Danh sach cot so lieu dung de tong hop mo ta"""
         return [self.cot_tuoi_tho, self.cot_chi_cong, self.cot_daly]
 
+class TaoBangPhanTich:
+    """Chon chi so can dung tu bang sach dang dai va ghep GBD voi WHO thanh bang rong"""
+
+    def __init__(self, cau_hinh: CauHinh, tham_so: ThamSoPhanTich) -> None:
+        """Tham so:
+            cau_hinh: cau hinh (loc_gbd, chi_so_who, cot.bieu_do)
+            tham_so: tham so phan tich (ten cot)
+        """
+        self._ch = cau_hinh
+        self._ts = tham_so
+
+    def tao(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tra ve bang rong, moi dong la (nam, gioi_tinh, nhom_benh)
+        Bang da rong (co san cot DALY) thi tra ve ban sao
+        Ngoai le:
+            ThieuCotError: khi bang dai thieu cot can de ghep, hoac bang ket qua thieu cot
+            BangRongError: khi sau khi loc khong con dong GBD nao
+        """
+        ts = self._ts
+        if ts.cot_daly in df.columns:
+            return df.copy()
+        can = [ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh, "gia_tri_gbd",
+               "ma_chi_so_who", "gia_tri_so_who", *self._ch.loc_gbd()]
+        thieu = [c for c in can if c not in df.columns]
+        if thieu:
+            raise ThieuCotError(thieu)
+        gbd = df[df["gia_tri_gbd"].notna()]
+        for cot, gia_tri in self._ch.loc_gbd().items():
+            gbd = gbd[gbd[cot] == gia_tri]
+        if gbd.empty:
+            raise BangRongError()
+        gbd = (gbd[[ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh, "gia_tri_gbd"]]
+               .rename(columns={"gia_tri_gbd": ts.cot_daly}))
+        ten_theo_ma = {ma: ten for ten, ma in self._ch.chi_so_who().items()}
+        who = df[df["ma_chi_so_who"].isin(list(ten_theo_ma)) & df["gia_tri_so_who"].notna()]
+        theo_gioi = who[who[ts.cot_gioi_tinh].notna()].pivot_table(
+            index=[ts.cot_nam, ts.cot_gioi_tinh], columns="ma_chi_so_who",
+            values="gia_tri_so_who", aggfunc="mean").rename(columns=ten_theo_ma)
+        theo_nam = who[who[ts.cot_gioi_tinh].isna()].pivot_table(
+            index=ts.cot_nam, columns="ma_chi_so_who",
+            values="gia_tri_so_who", aggfunc="mean").rename(columns=ten_theo_ma)
+        rong = gbd.merge(theo_gioi.reset_index(), on=[ts.cot_nam, ts.cot_gioi_tinh],
+                         how="left", validate="many_to_one")
+        rong = rong.merge(theo_nam.reset_index(), on=ts.cot_nam, how="left",
+                          validate="many_to_one", suffixes=("", "_quoc_gia"))
+        rong.columns.name = None
+        thieu_ra = [c for c in self._ch.cot_bat_buoc("bieu_do") if c not in rong.columns]
+        if thieu_ra:
+            raise ThieuCotError(thieu_ra)
+        khong_khop = int(rong[ts.cot_tuoi_tho].isna().sum())
+        logger.info("TaoBangPhanTich | vao=%d ra=%d | %d dong GBD khong ghep duoc tuoi tho",
+                    len(df), len(rong), khong_khop)
+        return rong
+
 class PhanTichChiYTe:
     """Tinh sai phan theo nam, danh dau nam tuoi tang it va phan ra dong gop cua cac nhom benh"""
     def __init__(self, df: pd.DataFrame, tham_so: ThamSoPhanTich) -> None:
