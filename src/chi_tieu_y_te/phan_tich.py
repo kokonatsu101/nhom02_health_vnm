@@ -163,20 +163,21 @@ class PhanTichChiYTe:
         self._df = df.copy()
 
     @classmethod
-    def tu_tep_cau_hinh(cls, df: pd.DataFrame, 
-                        duong_dan: str | Path = DUONG_DAN_CAU_HINH_MAC_DINH) -> "PhanTichChiYTe":
-        """Tao doi tuong tu bang sach va tep cau_hinh.yaml
+    def tu_cau_hinh(cls, df: pd.DataFrame, 
+                        cau_hinh: CauHinh | None = None) -> "PhanTichChiYTe":
+        """Tao doi tuong tu bang sach (dang dai hoac rong) va cau hinh hien hanh
             Tham so:
                 df: bang du lieu da lam sach
-                duong_dan: duong dan tuong doi toi tep cau hinh
+                cau_hinh: cau hinh; None thi dung CauHinh.mac_dinh()
             Tra ve:
                 Doi tuong PhanTichChiYTe san sang phan tich
             Ngoai le:
-                CauHinhError: khi tep cau hinh khong hop le.
+                CauHinhError: khi cau hinh khong hop le
                 BangRongError, ThieuCotError, CotRongError: nhu ``__init__``
         """
-        tham_so = ThamSoPhanTich.tu_cau_hinh(CauHinh.tu_tep(duong_dan))
-        return cls(df, tham_so)
+        ch = cau_hinh if cau_hinh is not None else CauHinh.mac_dinh()
+        tham_so = ThamSoPhanTich.tu_cau_hinh(ch)
+        return cls(TaoBangPhanTich(ch, tham_so).tao(df), tham_so)
 
     @property
     def tham_so(self) -> ThamSoPhanTich:
@@ -187,7 +188,7 @@ class PhanTichChiYTe:
         """Tom tat so dong, gioi tinh phan tich va phan vi nguong"""
         ts = self._tham_so
         return (f"PhanTichChiYTe(so_dong={len(self._df)}, gioi_tinh={list(ts.gioi_tinh)}, "
-                f"phan_vi_nguong={ts.phan_vi_nguong}")
+                f"phan_vi=({ts.phan_vi_tang_it}, {ts.phan_vi_giam_it}))")
 
     def __len__(self) -> int:
         """So dong bang du lieu dang phan tich"""
@@ -321,9 +322,9 @@ class PhanTichChiYTe:
         muc_giam = -kq["thay_doi_daly_chuan_hoa"]
         theo_gioi = kq.groupby(ts.cot_gioi_tinh)
         kq["nguong_tuoi_tho_tang_it"] = theo_gioi["thay_doi_tuoi_tho"].transform(
-            lambda s: s.quantile(ts.phan_vi_nguong))
+            lambda s: s.quantile(ts.phan_vi_tang_it))
         kq["nguong_daly_giam_it"] = muc_giam.groupby(kq[ts.cot_gioi_tinh]).transform(
-            lambda s: s.quantile(ts.phan_vi_nguong))
+            lambda s: s.quantile(ts.phan_vi_giam_it))
         kq["tuoi_tho_tang_it"] = kq["thay_doi_tuoi_tho"] <= kq["nguong_tuoi_tho_tang_it"]
         kq["daly_giam_it"] = muc_giam <= kq["nguong_daly_giam_it"]
         kq["chi_tang"] = kq["thay_doi_chi_y_te_cong_thuc"] > 0
@@ -466,7 +467,8 @@ class PhanTichChiYTe:
         bang = self.danh_dau_nam_tang_it(thay_doi)
         kq: dict[str, object] = {
             "chi_y_te_da_quy_ve_gia_co_dinh": bool(ts.cot_chi_so_gia),
-            "phan_vi_nguong": ts.phan_vi_nguong,
+            "phan_vi_tang_it": ts.phan_vi_tang_it,
+            "phan_vi_giam_it": ts.phan_vi_giam_it,
         }
         for _, d in self.tong_quan_ca_giai_doan(thay_doi).iterrows():
             g = d[ts.cot_gioi_tinh]
@@ -507,7 +509,7 @@ def tong_hop(df: pd.DataFrame, theo: list[str]) ->pd.DataFrame:
     Ngoai le:
         ThieuCotError: khi mot ten cot trong 'theo' khong co trong df
     """
-    return PhanTichChiYTe.tu_tep_cau_hinh(df).tong_hop(theo)
+    return PhanTichChiYTe.tu_cau_hinh(df).tong_hop(theo)
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     """Tra loi cau hoi phan tich tu so lieu cu the
@@ -520,4 +522,4 @@ def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
         ThieuCotError: khi df thieu cot bat buoc.
         CotRongError: khi mot cot so lieu toan gia tri thieu
     """
-    return PhanTichChiYTe.tu_tep_cau_hinh(df).tra_loi() 
+    return PhanTichChiYTe.tu_cau_hinh(df).tra_loi() 
