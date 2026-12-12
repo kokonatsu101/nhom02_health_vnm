@@ -193,7 +193,7 @@ class ChuanBiPhanTich:
 
 @dataclass(frozen=True)
 class ThamSoPhanTich:
-    """Tham so cua khau phan tich, dung tu cac muc trong cau_hinh.yaml"""
+    """Cac tham so phan tich lay tu CauHinh."""
     cot_nam: str
     cot_gioi_tinh: str
     cot_nhom_benh: str
@@ -206,51 +206,51 @@ class ThamSoPhanTich:
     gioi_tinh: tuple[str, ...]
     nam_loai_tru: tuple[int, ...]
     cac_giai_doan: tuple[tuple[int, int], ...]
-    phan_vi_tang_it: float
-    phan_vi_giam_it: float
+    phan_vi_nguong: float
     sai_so_mau_so: float
     so_chu_so_lam_tron: int
     don_vi_chi: str
     don_vi_daly: str
     dpi_hinh: int
-
-    @staticmethod
-    def chia_giai_doan(dau: int, cuoi: int, do_dai: int) -> tuple[tuple[int, int], ...]:
-        """Chia [dau, cuoi] thanh cac giai doan do_dai nam, giai doan cuoi co the ngan hon."""
-        return tuple((d, min(d + do_dai - 1, cuoi)) for d in range(dau, cuoi + 1, do_dai))
+    cau_hinh: CauHinh | None = None
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: CauHinh) -> "ThamSoPhanTich":
-        """Dung tham so tu doi tuong cau hinh
+    def tu_cau_hinh(cls, ch: CauHinh) -> ThamSoPhanTich:
+        """Tao doi tuong ThamSoPhanTich tu cau hinh da duoc kiem tra.
         Tham so: 
-            cau_hinh: doi tuong CauHinh da duoc kiem tra
+            ch: Doi tuong CauHinh chua cac cot va tham so phan tich.
         Tra ve:
-            Doi tuong ThamSoPhanTich bat bien
-        Ngoai le:
-            CauHinhError: khi cau hinh thieu khoa can cho phan tich
+            Doi tuong ThamSoPhanTich duoc tao tu cau hinh.
         """
-        dau, cuoi = cau_hinh.khoang_nam
+        cot = ch.cot_bat_buoc("phan_tich")
+        dieu_chinh = ch.tham_so("dieu_chinh_gia")
+        dau, cuoi = ch.khoang_nam
+        do_dai = ch.tham_so("so_nam_moi_giai_doan")
+        giai_doan = tuple(
+            (n, min(n + do_dai - 1, cuoi))
+            for n in range(dau, cuoi + 1, do_dai)
+        )
+        cot_gia = ch.cot_bat_buoc("chi_so_gia")
         return cls(
-            cot_nam="nam",
-            cot_gioi_tinh="gioi_tinh",
-            cot_nhom_benh="nhom_benh",
-            cot_tuoi_tho="tuoi_tho",
-            cot_chi_cong="chi_y_te_cong_binh_quan_usd",
-            cot_daly="daly_chuan_hoa_tuoi",
-            cot_chi_so_gia="chi_so_gia" if cau_hinh.tham_so("dieu_chinh_gia") else None,
-            nam_goc_gia=cau_hinh.tham_so("nam_goc_gia"),
-            nhom_benh_tong=cau_hinh.tham_so("nhom_benh_tong"),
-            gioi_tinh=tuple(cau_hinh.tham_so("gioi_tinh_ve")),
-            nam_loai_tru=tuple(cau_hinh.tham_so("nam_loai_tru") or ()),
-            cac_giai_doan=cls.chia_giai_doan(dau, cuoi,
-                                             cau_hinh.tham_so("so_nam_moi_giai_doan")),
-            phan_vi_tang_it=cau_hinh.tham_so("phan_vi_tang_it"),
-            phan_vi_giam_it=cau_hinh.tham_so("phan_vi_giam_it"),
-            sai_so_mau_so=float(cau_hinh.tham_so("sai_so_mau_so")),
-            so_chu_so_lam_tron=cau_hinh.tham_so("so_chu_so_lam_tron"),
-            don_vi_chi=cau_hinh.nhan_bieu_do("don_vi_chi_y_te"),
-            don_vi_daly=cau_hinh.nhan_bieu_do("don_vi_daly"),
-            dpi_hinh=cau_hinh.dpi,
+            cot_nam=cot[0],
+            cot_gioi_tinh=cot[1],
+            cot_nhom_benh=cot[2],
+            cot_tuoi_tho=cot[3],
+            cot_chi_cong=cot[4],
+            cot_daly=cot[5],
+            cot_chi_so_gia=cot_gia[1] if dieu_chinh else None,
+            nam_goc_gia=ch.tham_so("nam_goc_gia") if dieu_chinh else None,
+            nhom_benh_tong=ch.tham_so("nhom_benh_tong"),
+            gioi_tinh=tuple(ch.tham_so("gioi_tinh_ve")),
+            nam_loai_tru=tuple(ch.tham_so("nam_loai_tru")),
+            cac_giai_doan=giai_doan,
+            phan_vi_nguong=float(ch.tham_so("phan_vi_tang_it")),
+            sai_so_mau_so=float(ch.tham_so("sai_so_mau_so")),
+            so_chu_so_lam_tron=ch.tham_so("so_chu_so_lam_tron"),
+            don_vi_chi=ch.nhan_bieu_do("don_vi_chi_y_te"),
+            don_vi_daly=ch.nhan_bieu_do("don_vi_daly"),
+            dpi_hinh=ch.dpi,
+            cau_hinh=ch,
         )
 
     @property
@@ -258,64 +258,6 @@ class ThamSoPhanTich:
         """Danh sach cot so lieu dung de tong hop mo ta"""
         return [self.cot_tuoi_tho, self.cot_chi_cong, self.cot_daly]
 
-class TaoBangPhanTich:
-    """Chon chi so can dung tu bang sach dang dai va ghep GBD voi WHO thanh bang rong"""
-
-    def __init__(self, cau_hinh: CauHinh, tham_so: ThamSoPhanTich) -> None:
-        """Tham so:
-            cau_hinh: cau hinh (loc_gbd, chi_so_who, cot.bieu_do)
-            tham_so: tham so phan tich (ten cot)
-        """
-        self._ch = cau_hinh
-        self._ts = tham_so
-
-    def tao(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Tra ve bang rong, moi dong la (nam, gioi_tinh, nhom_benh)
-        Bang da rong (co san cot DALY) thi tra ve ban sao
-
-        Moi chi so WHO thanh mot nhom cot: ten bien (tu chi_so_who) + hau to cua tung cot
-        gia tri (nguon.who.hau_to), vd tuoi_tho, tuoi_tho_can_duoi_who. Chi so trong
-        nguon.who.chi_so_theo_nam duoc ghep theo nam, cac chi so con lai theo (nam, gioi_tinh).
-
-        Ngoai le:
-            ThieuCotError: khi bang dai thieu cot can de ghep, hoac bang ket qua thieu
-                cot trong cot.phan_tich.            
-            BangRongError: khi sau khi loc khong con dong GBD nao
-        """
-        ts = self._ts
-        if ts.cot_daly in df.columns:
-            return df.copy()
-        loc = self._ch.loc_gbd_sau_nap()
-        hau_to = {c: h for c, h in self._ch.hau_to_who.items() if c in df.columns}
-        can = [ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh, "gia_tri_gbd",
-               "ma_chi_so_who", "gia_tri_so_who", *loc]
-        thieu = [c for c in can if c not in df.columns]
-        if thieu:
-            raise ThieuCotError(thieu)
-        gbd = df[df["gia_tri_gbd"].notna()]
-        for cot, gia_tri in loc.items():
-            gbd = gbd[gbd[cot] == gia_tri]
-        if gbd.empty:
-            raise BangRongError()
-        gbd = (gbd[[ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh, "gia_tri_gbd"]]
-               .rename(columns={"gia_tri_gbd": ts.cot_daly}))
-        chi_so = self._ch.chi_so_who()
-        theo_nam = set(self._ch.chi_so_theo_nam)
-        rong = gbd
-        for ten, ma in chi_so.items():
-            dong = df[(df["ma_chi_so_who"] == ma) & df["gia_tri_so_who"].notna()]
-            khoa = [ts.cot_nam] if ten in theo_nam else [ts.cot_nam, ts.cot_gioi_tinh]
-            dong = dong.dropna(subset=khoa)
-            bang = (dong.groupby(khoa)[list(hau_to)].first()
-                    .rename(columns={c: f"{ten}{h}" for c, h in hau_to.items()}))
-            rong = rong.merge(bang.reset_index(), on=khoa, how="left", validate="many_to_one")
-        thieu_ra = [c for c in self._ch.cot_bat_buoc("phan_tich") if c not in rong.columns]
-        if thieu_ra:
-            raise ThieuCotError(thieu_ra)
-        khong_khop = int(rong[ts.cot_tuoi_tho].isna().sum())
-        logger.info("TaoBangPhanTich | vao=%d ra=%d | %d dong GBD khong ghep duoc tuoi tho",
-                    len(df), len(rong), khong_khop)
-        return rong
 
 class PhanTichChiYTe:
     """Tinh sai phan theo nam, danh dau nam tuoi tang it va phan ra dong gop cua cac nhom benh"""
