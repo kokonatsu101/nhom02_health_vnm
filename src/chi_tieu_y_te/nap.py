@@ -93,6 +93,37 @@ class NapDuLieuBase(ABC):
         if not self.duong_dan.is_file():
             raise NguonDuLieuError(f"Khong tim thay tep du lieu: {self.duong_dan}")
 
+    @staticmethod
+    def _kiem_tra_bang_khong_rong(df: pd.DataFrame, ten_nguon: str) -> None:
+        """Bao NguonDuLieuError neu bang du lieu khong co dong nao."""
+        if df.empty:
+            raise NguonDuLieuError(f"Bang du lieu {ten_nguon} rong (0 dong).")
+
+    @staticmethod
+    def _kiem_tra_cot_bat_buoc(
+        df: pd.DataFrame, cac_cot: tuple[str, ...], ten_nguon: str
+    ) -> None:
+        """Bao NguonDuLieuError neu thieu cot bat buoc trong bang."""
+        cot_thieu = [cot for cot in cac_cot if cot not in df.columns]
+        if cot_thieu:
+            raise NguonDuLieuError(
+                f"Bang du lieu {ten_nguon} thieu cot bat buoc: {cot_thieu}"
+            )
+
+    @staticmethod
+    def _canh_bao_cot_toan_thieu(
+        df: pd.DataFrame, cac_cot: tuple[str, ...], ten_nguon: str
+    ) -> list[str]:
+        """Ghi canh bao neu co cot toan gia tri thieu (NaN)."""
+        cot_toan_nan = [
+            cot for cot in cac_cot if cot in df.columns and df[cot].isna().all()
+        ]
+        for cot in cot_toan_nan:
+            logger.warning(
+                "Cot '%s' trong %s toan gia tri thieu (NaN).", cot, ten_nguon
+            )
+        return cot_toan_nan
+
     @abstractmethod
     def nap(self) -> pd.DataFrame:
         """Doc va tra ve DataFrame tu nguon du lieu."""
@@ -105,13 +136,24 @@ class NapDuLieuBase(ABC):
 class NapGBDCSV(NapDuLieuBase):
     """Nap du lieu ganh nang benh tat GBD tu tep CSV."""
 
+    COT_BAT_BUOC: tuple[str, ...] = ("nam", "gioi_tinh", "gia_tri_gbd")
+    COT_THEO_DOI_NAN: tuple[str, ...] = (
+        "nam",
+        "gioi_tinh",
+        "nhom_benh",
+        "gia_tri_gbd",
+    )
+
     def nap(self) -> pd.DataFrame:
         """Doc tep CSV GBD, doi ten cot chuan, bo cot hang so va loc DALY."""
         self._kiem_tra_tep()
         df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
-        df = df.rename(columns=DOI_TEN_GBD)
+        self._kiem_tra_bang_khong_rong(df, "GBD")
 
-        # Kiem tra va bo cac cot hang so theo quy uoc nhom (Muc E)
+        df = df.rename(columns=DOI_TEN_GBD)
+        self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "GBD")
+
+        # Kiem tra va bo cac cot hang so theo quy uoc nhom
         cot_hang_so = [
             cot
             for cot in COT_HANG_SO_GBD
@@ -125,11 +167,13 @@ class NapGBDCSV(NapDuLieuBase):
             df = df[
                 (df["nhom_tuoi"] == "Age-standardized") & (df["loai_chi_so"] == "Rate")
             ].copy()
+        self._kiem_tra_bang_khong_rong(df, "GBD sau khi loc Age-standardized & Rate")
 
         df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
         df["gioi_tinh"] = (
             df["gioi_tinh"].astype(str).str.strip().replace(ANH_XA_GIOI_TINH)
         )
+        self._canh_bao_cot_toan_thieu(df, self.COT_THEO_DOI_NAN, "GBD")
         return df
 
 
@@ -141,6 +185,12 @@ class NapWHOCSV(NapDuLieuBase):
         "WHOSIS_000002",
         "GHED_GGHE-D_pc_US_SHA2011",
         "GHED_CHE_pc_US_SHA2011",
+    )
+    COT_BAT_BUOC: tuple[str, ...] = ("ma_chi_so_who", "nam")
+    COT_THEO_DOI_NAN: tuple[str, ...] = (
+        "nam",
+        "gia_tri_so_who",
+        "gia_tri_chuoi_who",
     )
 
     def __init__(
@@ -158,9 +208,15 @@ class NapWHOCSV(NapDuLieuBase):
         """Doc tep CSV WHO, doi ten cot chuan va loc dung ma chi so."""
         self._kiem_tra_tep()
         df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
+        self._kiem_tra_bang_khong_rong(df, "WHO")
+
         df = df.rename(columns=DOI_TEN_WHO)
+        self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "WHO")
+
         if self.ma_chi_so:
             df = df[df["ma_chi_so_who"].isin(self.ma_chi_so)].copy()
+        self._kiem_tra_bang_khong_rong(df, "WHO sau khi loc ma chi so")
+
         df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
         if "ten_chieu" in df.columns:
             df["gioi_tinh"] = (
@@ -168,6 +224,7 @@ class NapWHOCSV(NapDuLieuBase):
                 .where(df["ten_chieu"].notna(), None)
                 .replace(ANH_XA_GIOI_TINH)
             )
+        self._canh_bao_cot_toan_thieu(df, self.COT_THEO_DOI_NAN, "WHO")
         return df
 
     def __repr__(self) -> str:
@@ -181,10 +238,15 @@ class NapWHOCSV(NapDuLieuBase):
 class NapChiSoGiaCSV(NapDuLieuBase):
     """Nap du lieu chi so gia (CPI) tu tep CSV."""
 
+    COT_BAT_BUOC: tuple[str, ...] = ("nam", "chi_so_gia")
+    COT_THEO_DOI_NAN: tuple[str, ...] = ("nam", "chi_so_gia")
+
     def nap(self) -> pd.DataFrame:
         """Doc tep CSV chi so gia va chuan bi hai cot nam, chi_so_gia."""
         self._kiem_tra_tep()
         df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
+        self._kiem_tra_bang_khong_rong(df, "chi so gia")
+
         doi_ten: dict[str, str] = {}
         for cot in df.columns:
             chuan = cot.strip().lower()
@@ -193,8 +255,11 @@ class NapChiSoGiaCSV(NapDuLieuBase):
             elif chuan in ("cpi", "chi_so_gia", "value", "val"):
                 doi_ten[cot] = "chi_so_gia"
         df = df.rename(columns=doi_ten)
-        if "nam" in df.columns:
-            df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
+        self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "chi so gia")
+
+        df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
+        df["chi_so_gia"] = pd.to_numeric(df["chi_so_gia"], errors="coerce")
+        self._canh_bao_cot_toan_thieu(df, self.COT_THEO_DOI_NAN, "chi so gia")
         return df
 
 
@@ -215,13 +280,21 @@ class GhepNguon:
 
     def _tach_bang_who(self, df_who: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Tach chi so WHO co gioi tinh va chi so cap quoc gia theo nam."""
-        cot_gt = (
-            "gia_tri_so_who"
-            if "gia_tri_so_who" in df_who.columns
-            else "gia_tri_chuoi_who"
-        )
-        co_gt = df_who[df_who["gioi_tinh"].notna()].copy()
-        khong_gt = df_who[df_who["gioi_tinh"].isna()].copy()
+        if "gia_tri_so_who" in df_who.columns:
+            cot_gt = "gia_tri_so_who"
+        elif "gia_tri_chuoi_who" in df_who.columns:
+            cot_gt = "gia_tri_chuoi_who"
+        else:
+            raise NguonDuLieuError(
+                "Bang WHO thieu ca hai cot gia tri: 'gia_tri_so_who' va 'gia_tri_chuoi_who'."
+            )
+
+        if "gioi_tinh" in df_who.columns:
+            co_gt = df_who[df_who["gioi_tinh"].notna()].copy()
+            khong_gt = df_who[df_who["gioi_tinh"].isna()].copy()
+        else:
+            co_gt = pd.DataFrame(columns=["nam", "gioi_tinh", "ma_chi_so_who", cot_gt])
+            khong_gt = df_who.copy()
 
         if not co_gt.empty:
             who_gt = (
@@ -257,10 +330,15 @@ class GhepNguon:
         """Nap, ghep tat ca nguon va ghi nhat ky so khoa khong khop."""
         df_gbd = self.nap_gbd.nap()
         df_who = self.nap_who.nap()
+        NapDuLieuBase._kiem_tra_bang_khong_rong(df_gbd, "GBD")
+        NapDuLieuBase._kiem_tra_bang_khong_rong(df_who, "WHO")
+
         who_gt, who_nam = self._tach_bang_who(df_who)
 
         khoa_gbd = set(zip(df_gbd["nam"], df_gbd["gioi_tinh"]))
-        khoa_who = set(zip(who_gt["nam"], who_gt["gioi_tinh"]))
+        khoa_who = (
+            set(zip(who_gt["nam"], who_gt["gioi_tinh"])) if not who_gt.empty else set()
+        )
         chi_co_gbd = khoa_gbd - khoa_who
         chi_co_who = khoa_who - khoa_gbd
 
@@ -278,16 +356,20 @@ class GhepNguon:
             logger.warning(
                 "Co %d khoa (nam, gioi_tinh) o GBD khong khop WHO (vd: %s)",
                 len(chi_co_gbd),
-                sorted(chi_co_gbd)[:5],
+                sorted(chi_co_gbd, key=str)[:5],
             )
         if chi_co_who:
             logger.warning(
                 "Co %d khoa (nam, gioi_tinh) o WHO khong khop GBD (vd: %s)",
                 len(chi_co_who),
-                sorted(chi_co_who)[:5],
+                sorted(chi_co_who, key=str)[:5],
             )
 
-        ket_qua = df_gbd.merge(who_gt, on=["nam", "gioi_tinh"], how="left")
+        ket_qua = (
+            df_gbd.merge(who_gt, on=["nam", "gioi_tinh"], how="left")
+            if not who_gt.empty
+            else df_gbd.copy()
+        )
         if not who_nam.empty:
             ket_qua = ket_qua.merge(who_nam, on="nam", how="left")
 
