@@ -853,9 +853,9 @@ class PhanTichChiYTe:
         for gioi, nhom in thay_doi.groupby(ts.cot_gioi_tinh):
             nhom = nhom.sort_values(ts.cot_nam)
             dau, cuoi = nhom.iloc[0], nhom.iloc[-1]
-            mau = dau["chi_y_te_cong_thuc"]
+            mau = dau["chi_y_te_cong_phan_tich"]
             he_so = (
-                cuoi["chi_y_te_cong_thuc"] / mau
+                cuoi["chi_y_te_cong_phan_tich"] / mau
                 if pd.notna(mau) and abs(mau) > ts.sai_so_mau_so
                 else np.nan
             )
@@ -1022,16 +1022,16 @@ class PhanTichChiYTe:
         return ket 
     
 def tong_hop(df: pd.DataFrame, theo: list[str]) ->pd.DataFrame:
-    """Tong hop so lieu cac cot chi dinh
+    """Tong hop so lieu cac cot chi dinh.
     Tham so:
-        df: bang du lieu da duoc lam sach
-        theo: danh sach ten cot dung de nhom
+        df: bang du lieu da duoc lam sach.
+        theo: danh sach ten cot dung de nhom.
     Tra ve: 
-        Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta
+        Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta.
     Ngoai le:
-        ThieuCotError: khi mot ten cot trong 'theo' khong co trong df
+        LoiDuAn: khi du lieu hoac cau hinh khong hop le.
     """
-    return PhanTichChiYTe.tu_cau_hinh(df).tong_hop(theo)
+    return PhanTichChiYTe.tu_tep_cau_hinh(df).tong_hop(theo)
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     """Tra loi cau hoi phan tich tu so lieu cu the
@@ -1040,8 +1040,6 @@ def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     Tra ve: 
         Tu ket qua (khoa chuoi, gia tri hoac chuoi) de ghi vap tom_tat.json
     Ngoai le:
-        BangRongError: khi df rong.
-        ThieuCotError: khi df thieu cot bat buoc.
-        CotRongError: khi mot cot so lieu toan gia tri thieu
+        LoiDuAn: khi du lieu hoac cau hinh khong hop le
     """
-    return PhanTichChiYTe.tu_cau_hinh(df).tra_loi() 
+    return PhanTichChiYTe.tu_tep_cau_hinh(df).tra_loi() 
