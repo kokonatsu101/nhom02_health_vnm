@@ -1,17 +1,23 @@
 """Mo-dun nap va ghep cac nguon du lieu GBD, WHO va chi so gia."""
 
+from __future__ import annotations
+
 import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 try:
-    from .lop_co_so import NguonDuLieuError
+    from .lop_co_so import BangRongError, NguonDuLieuError
 except ImportError:
 
     class NguonDuLieuError(Exception):
         """Loi du phong khi lop_co_so.py chua khai bao NguonDuLieuError."""
+
+    class BangRongError(NguonDuLieuError):
+        """Loi du phong khi bang du lieu rong."""
 
 
 logger = logging.getLogger(__name__)
@@ -74,11 +80,37 @@ ANH_XA_CHI_SO_WHO: dict[str, str] = {
 }
 
 ANH_XA_GIOI_TINH: dict[str, str] = {
+    "SEX_MLE": "nam",
+    "SEX_FMLE": "nu",
+    "SEX_BTSX": "chung",
     "Male": "nam",
     "Female": "nu",
     "Both": "chung",
     "Both sexes": "chung",
 }
+
+
+def _chuan_hoa_gioi_tinh(series: pd.Series) -> pd.Series:
+    """Chuan hoa cot gioi tinh va giu nguyen gia tri thieu (NaN/None/pd.NA)."""
+    # Chi strip/anh xa gia tri khac thieu de khong bien NaN thanh chuoi "nan".
+    khop = series.notna()
+    ket_qua = series.where(khop, None)
+    if khop.any():
+        chuan = ket_qua.loc[khop].astype(str).str.strip().replace(ANH_XA_GIOI_TINH)
+        ket_qua.loc[khop] = chuan
+    return ket_qua
+
+
+def _mau_khoa_log(
+    cac_khoa: set[tuple[Any, Any]], gioi_han: int = 5
+) -> list[tuple[Any, Any]]:
+    """Chuyen tap khoa sang dang de doc khi ghi log canh bao."""
+    mau: list[tuple[Any, Any]] = []
+    for nam_val, gt_val in sorted(cac_khoa, key=str)[:gioi_han]:
+        nam_gon = None if pd.isna(nam_val) else int(nam_val)
+        gt_gon = None if pd.isna(gt_val) else str(gt_val)
+        mau.append((nam_gon, gt_gon))
+    return mau
 
 
 class NapDuLieuBase(ABC):
@@ -95,9 +127,9 @@ class NapDuLieuBase(ABC):
 
     @staticmethod
     def _kiem_tra_bang_khong_rong(df: pd.DataFrame, ten_nguon: str) -> None:
-        """Bao NguonDuLieuError neu bang du lieu khong co dong nao."""
+        """Bao BangRongError neu bang du lieu khong co dong nao."""
         if df.empty:
-            raise NguonDuLieuError(f"Bang du lieu {ten_nguon} rong (0 dong).")
+            raise BangRongError(f"Bang du lieu {ten_nguon} rong (0 dong).")
 
     @staticmethod
     def _kiem_tra_cot_bat_buoc(
@@ -153,7 +185,6 @@ class NapGBDCSV(NapDuLieuBase):
         df = df.rename(columns=DOI_TEN_GBD)
         self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "GBD")
 
-        # Kiem tra va bo cac cot hang so theo quy uoc nhom
         cot_hang_so = [
             cot
             for cot in COT_HANG_SO_GBD
@@ -162,7 +193,6 @@ class NapGBDCSV(NapDuLieuBase):
         if cot_hang_so:
             df = df.drop(columns=cot_hang_so)
 
-        # Loc DALY chuan hoa tuoi (Age-standardized, Rate) theo quy uoc nhom
         if "nhom_tuoi" in df.columns and "loai_chi_so" in df.columns:
             df = df[
                 (df["nhom_tuoi"] == "Age-standardized") & (df["loai_chi_so"] == "Rate")
@@ -170,9 +200,7 @@ class NapGBDCSV(NapDuLieuBase):
         self._kiem_tra_bang_khong_rong(df, "GBD sau khi loc Age-standardized & Rate")
 
         df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
-        df["gioi_tinh"] = (
-            df["gioi_tinh"].astype(str).str.strip().replace(ANH_XA_GIOI_TINH)
-        )
+        df["gioi_tinh"] = _chuan_hoa_gioi_tinh(df["gioi_tinh"])
         self._canh_bao_cot_toan_thieu(df, self.COT_THEO_DOI_NAN, "GBD")
         return df
 
@@ -219,11 +247,7 @@ class NapWHOCSV(NapDuLieuBase):
 
         df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
         if "ten_chieu" in df.columns:
-            df["gioi_tinh"] = (
-                df["ten_chieu"]
-                .where(df["ten_chieu"].notna(), None)
-                .replace(ANH_XA_GIOI_TINH)
-            )
+            df["gioi_tinh"] = _chuan_hoa_gioi_tinh(df["ten_chieu"])
         self._canh_bao_cot_toan_thieu(df, self.COT_THEO_DOI_NAN, "WHO")
         return df
 
@@ -236,7 +260,7 @@ class NapWHOCSV(NapDuLieuBase):
 
 
 class NapChiSoGiaCSV(NapDuLieuBase):
-    """Nap du lieu chi so gia (CPI) tu tep CSV."""
+    """Nap du lieu chi so gia (CPI / GDP deflator) tu tep CSV."""
 
     COT_BAT_BUOC: tuple[str, ...] = ("nam", "chi_so_gia")
     COT_THEO_DOI_NAN: tuple[str, ...] = ("nam", "chi_so_gia")
@@ -271,11 +295,13 @@ class GhepNguon:
         nap_gbd: NapDuLieuBase,
         nap_who: NapDuLieuBase,
         nap_chi_so_gia: NapDuLieuBase | None = None,
+        bat_buoc_chi_so_gia: bool = False,
     ) -> None:
         """Nhan cac doi tuong nap du lieu de chuan bi ghep bang."""
         self.nap_gbd = nap_gbd
         self.nap_who = nap_who
         self.nap_chi_so_gia = nap_chi_so_gia
+        self.bat_buoc_chi_so_gia = bat_buoc_chi_so_gia
         self.so_khoa_khong_khop: dict[str, int] = {}
 
     def _tach_bang_who(self, df_who: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -356,13 +382,13 @@ class GhepNguon:
             logger.warning(
                 "Co %d khoa (nam, gioi_tinh) o GBD khong khop WHO (vd: %s)",
                 len(chi_co_gbd),
-                sorted(chi_co_gbd, key=str)[:5],
+                _mau_khoa_log(chi_co_gbd),
             )
         if chi_co_who:
             logger.warning(
                 "Co %d khoa (nam, gioi_tinh) o WHO khong khop GBD (vd: %s)",
                 len(chi_co_who),
-                sorted(chi_co_who, key=str)[:5],
+                _mau_khoa_log(chi_co_who),
             )
 
         ket_qua = (
@@ -374,16 +400,27 @@ class GhepNguon:
             ket_qua = ket_qua.merge(who_nam, on="nam", how="left")
 
         if self.nap_chi_so_gia is not None:
-            df_cpi = self.nap_chi_so_gia.nap()
-            nam_gbd = set(ket_qua["nam"].dropna())
-            nam_cpi = set(df_cpi["nam"].dropna())
-            khong_khop_cpi = nam_gbd - nam_cpi
-            self.so_khoa_khong_khop["khong_khop_chi_so_gia"] = len(khong_khop_cpi)
-            logger.info(
-                "Doi chieu khoa nam voi chi so gia: khong khop=%d",
-                len(khong_khop_cpi),
-            )
-            ket_qua = ket_qua.merge(df_cpi, on="nam", how="left")
+            try:
+                df_cpi = self.nap_chi_so_gia.nap()
+            except NguonDuLieuError:
+                if self.bat_buoc_chi_so_gia:
+                    raise
+                logger.warning(
+                    "Bo qua nguon chi so gia tuy chon khong co: %s",
+                    self.nap_chi_so_gia.duong_dan,
+                )
+                df_cpi = None
+
+            if df_cpi is not None:
+                nam_gbd = set(ket_qua["nam"].dropna())
+                nam_cpi = set(df_cpi["nam"].dropna())
+                khong_khop_cpi = nam_gbd - nam_cpi
+                self.so_khoa_khong_khop["khong_khop_chi_so_gia"] = len(khong_khop_cpi)
+                logger.info(
+                    "Doi chieu khoa nam voi chi so gia: khong khop=%d",
+                    len(khong_khop_cpi),
+                )
+                ket_qua = ket_qua.merge(df_cpi, on="nam", how="left")
 
         return ket_qua
 
@@ -396,21 +433,88 @@ class GhepNguon:
         )
 
 
+def _tim_tep_gbd(thu_muc_raw: Path) -> Path:
+    """Tim tep CSV GBD trong thu muc raw."""
+    tep_chuan = thu_muc_raw / "IHME-GBD_2023_DATA-5f64631d-1.csv"
+    if tep_chuan.is_file():
+        return tep_chuan
+    cac_tep = sorted(thu_muc_raw.glob("*GBD*.csv"))
+    return cac_tep[0] if cac_tep else tep_chuan
+
+
+def _tim_tep_who(thu_muc_raw: Path) -> Path:
+    """Tim tep CSV WHO trong thu muc raw."""
+    tep_chuan = thu_muc_raw / "health_indicators_vnm.csv"
+    if tep_chuan.is_file():
+        return tep_chuan
+    cac_tep = sorted(thu_muc_raw.glob("*who*.csv")) + sorted(
+        thu_muc_raw.glob("*health_indicators*.csv")
+    )
+    return cac_tep[0] if cac_tep else tep_chuan
+
+
 def nap_du_lieu(
-    duong_dan_gbd: str | Path,
-    duong_dan_who: str | Path,
+    duong_dan_gbd: str | Path | Any,
+    duong_dan_who: str | Path | None = None,
     duong_dan_chi_so_gia: str | Path | None = None,
     ma_chi_so_who: list[str] | tuple[str, ...] | None = None,
 ) -> pd.DataFrame:
-    """Tao cac doi tuong nap, ghep nguon va tra ve mot bang da ghep."""
-    nap_gbd = NapGBDCSV(duong_dan_gbd)
+    """Nap va ghep du lieu tu CauHinh, thu muc raw, hoac cac tep CSV cu the."""
+    if hasattr(duong_dan_gbd, "duong_dan") and hasattr(duong_dan_gbd, "cac_nguon"):
+        cau_hinh = duong_dan_gbd
+        nguon_gbd = cau_hinh.cac_nguon.get("gbd", {})
+        nguon_who = cau_hinh.cac_nguon.get("who", {})
+        nguon_cpi = cau_hinh.cac_nguon.get("chi_so_gia", {})
+
+        tep_gbd = cau_hinh.duong_dan_nguon("gbd")
+        tep_who = cau_hinh.duong_dan_nguon("who")
+        tep_cpi = cau_hinh.duong_dan_nguon("chi_so_gia") if nguon_cpi else None
+        bat_buoc_cpi = bool(nguon_cpi.get("bat_buoc", False))
+
+        if nguon_gbd.get("bat_buoc", True) and not tep_gbd.is_file():
+            raise NguonDuLieuError(f"Khong tim thay tep GBD bat buoc: {tep_gbd}")
+        if nguon_who.get("bat_buoc", True) and not tep_who.is_file():
+            raise NguonDuLieuError(f"Khong tim thay tep WHO bat buoc: {tep_who}")
+
+        nap_gbd = NapGBDCSV(tep_gbd)
+        nap_who = NapWHOCSV(tep_who, ma_chi_so=ma_chi_so_who)
+        nap_cpi = NapChiSoGiaCSV(tep_cpi) if tep_cpi is not None else None
+        return GhepNguon(
+            nap_gbd,
+            nap_who,
+            nap_cpi,
+            bat_buoc_chi_so_gia=bat_buoc_cpi,
+        ).ghep()
+
+    path_dau = Path(duong_dan_gbd)
+    if duong_dan_who is None and path_dau.is_dir():
+        tep_gbd = _tim_tep_gbd(path_dau)
+        tep_who = _tim_tep_who(path_dau)
+        tep_cpi_ung_vien = [
+            path_dau.parent / "external" / "chi_so_gia.csv",
+            path_dau / "chi_so_gia.csv",
+        ]
+        tep_cpi = next((p for p in tep_cpi_ung_vien if p.is_file()), None)
+        return GhepNguon(
+            NapGBDCSV(tep_gbd),
+            NapWHOCSV(tep_who, ma_chi_so=ma_chi_so_who),
+            NapChiSoGiaCSV(tep_cpi) if tep_cpi is not None else None,
+            bat_buoc_chi_so_gia=False,
+        ).ghep()
+
+    if duong_dan_who is None:
+        raise NguonDuLieuError(
+            "Thieu duong_dan_who khi goi nap_du_lieu voi duong dan tep GBD."
+        )
+
+    nap_gbd = NapGBDCSV(path_dau)
     nap_who = NapWHOCSV(duong_dan_who, ma_chi_so=ma_chi_so_who)
     nap_cpi = (
         NapChiSoGiaCSV(duong_dan_chi_so_gia)
         if duong_dan_chi_so_gia is not None
         else None
     )
-    bo_ghep = GhepNguon(nap_gbd, nap_who, nap_cpi)
+    bo_ghep = GhepNguon(nap_gbd, nap_who, nap_cpi, bat_buoc_chi_so_gia=True)
     return bo_ghep.ghep()
 
 
