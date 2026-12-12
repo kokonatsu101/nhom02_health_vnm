@@ -71,7 +71,73 @@ def _rut_gon_nhan(cot: pd.Series) -> pd.Series:
     """
     return cot.astype("string").str.replace(r"\s+", " ", regex=True).str.strip()
 
+def _doc_so(cot: pd.Series, la_nam: bool = False) -> pd.Series:
+    """Doc mot cot thanh so thuc; o khong doc duoc thanh NaN
 
+    Voi cot chuoi: bo phan tu dau "[" tro di (khoang bat dinh cua WHO) va
+    bo moi khoang trang (ke ca dau ngan nghin) truoc khi doc
+
+    Tham so:
+        cot: cot so hoac chuoi
+        la_nam: True neu la cot nam; khi do chi giu so nguyen trong [1, 9999]
+
+    Tra ve:
+        Cot float64 cung chi so; gia tri vo han duoc coi la thieu
+    """
+    if la_nam or pd.api.types.is_numeric_dtype(cot):
+        so = pd.to_numeric(cot, errors="coerce")
+    else:
+        chuoi = cot.astype("string").str.strip()
+        chuoi = chuoi.str.split("[", n=1, regex=False).str[0]
+        chuoi = chuoi.str.replace(r"\s+", "", regex=True)
+        so = pd.to_numeric(chuoi, errors="coerce")
+
+    so = so.astype("Float64")
+    so = so.where(np.isfinite(so).fillna(False))
+    if la_nam:
+        so = so.where(so.mod(1).eq(0) & so.between(1, 9999))
+    return so.astype("float64")
+
+def _chuan_hoa_giu_nhan(cot: pd.Series, quy_tac: dict[str, str]) -> pd.Series:
+    """Doi nhan theo quy tac, khong phan biet hoa thuong va khoang trang
+
+    Nhan da o dang chuan (gia tri cua quy_tac) cung duoc nhan ra.
+    Nhan chua co quy tac duoc giu nguyen (chi rut gon khoang trang)
+
+    Tham so:
+        cot: cot nhan can chuan hoa
+        quy_tac: bang {nhan_goc: nhan_chuan} lay tu chuan_hoa_danh_muc
+
+    Tra ve:
+        Cot moi cung chi so voi nhan da chuan hoa
+    """
+    chuoi = _rut_gon_nhan(cot)
+    tra = {
+        " ".join(str(k).split()).casefold(): v
+        for k, v in quy_tac.items()
+    }
+    tra.update({
+        " ".join(str(v).split()).casefold(): v
+        for v in quy_tac.values()
+    })
+    moi = chuoi.str.casefold().map(tra)
+    return moi.where(moi.notna(), chuoi)
+
+def _chuan_gia_tri_da_biet(cot: pd.Series, gia_tri: str) -> pd.Series:
+    """Viet lai dung mot gia tri da biet neu o khop khong phan biet hoa thuong
+
+    Vd gia_tri="SEX" thi "sex", " Sex " deu thanh "SEX"; o khac chi rut gon
+
+    Tham so:
+        cot: cot can chuan hoa
+        gia_tri: gia tri chuan lay tu cau hinh
+
+    Tra ve:
+        Cot kieu string cung chi so
+    """
+    chuoi = _rut_gon_nhan(cot)
+    khop = chuoi.str.casefold().eq(str(gia_tri).casefold()).fillna(False)
+    return chuoi.mask(khop, str(gia_tri))
 
 def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
     """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
