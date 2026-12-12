@@ -15,12 +15,6 @@ from chi_tieu_y_te.lam_sach import lam_sach, thong_ke_lam_sach
 from chi_tieu_y_te.lop_co_so import (BangRongError, CotRongError, LoiDuAn, ThieuCotError)
 
 THU_MUC_MAU = Path(__file__).resolve().parent / "du_lieu_mau"
-YAML_MAU = THU_MUC_MAU / "cau_hinh_mau.yaml"
-COT = ["nam", "gioi_tinh", "nhom_benh", "gia_tri_gbd", "can_duoi_gbd", 
-       "can_tren_gbd", "ma_chi_so_who", "ten_chieu", "gia_tri_so_who", 
-       "gia_tri_chuoi_who", "can_duoi_who", "can_tren_who"]
-
-TUOI_THO, CHI_YTE = "WHOSIS_000001", "GHED_GGHE-D_pc_US_SHA2011"
 RAC = ["abc", "No", "", " ", "10 to 50", "NaN", "--"]
 
 def _who(ma, nam, chieu, so, chuoi, duoi=None, tren=None):
