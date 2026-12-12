@@ -139,6 +139,99 @@ def _chuan_gia_tri_da_biet(cot: pd.Series, gia_tri: str) -> pd.Series:
     khop = chuoi.str.casefold().eq(str(gia_tri).casefold()).fillna(False)
     return chuoi.mask(khop, str(gia_tri))
 
+def _dem_doi(truoc: pd.Series, sau: pd.Series) -> int:
+    """Dem so o co gia tri khac nhau giua hai cot (so sanh dang chuoi)
+
+    Hai o cung thieu duoc coi la bang nhau
+
+    Tham so:
+        truoc: cot truoc khi doi
+        sau: cot sau khi doi, cung chi so
+
+    Tra ve:
+        So o bi doi
+    """
+    cu = truoc.astype("string")
+    moi = sau.astype("string")
+    bang_nhau = cu.eq(moi).fillna(False) | (cu.isna() & moi.isna())
+    return int((~bang_nhau).sum())
+
+def _cac_cot_so_sanh(ch: CauHinh, nguon: str) -> list[str]:
+    """Lay danh sach cot so sanh khong phan biet hoa thuong cua mot nguon
+
+    Tham so:
+        ch: doi tuong cau hinh
+        nguon: ten nguon (gbd, who, chi_so_gia)
+
+    Tra ve:
+        Danh sach ten cot; rong neu nguon khong khai bao
+
+    Ngoai le:
+        CauHinhError: khi gia tri khai bao khong phai danh sach ten cot
+    """
+    cac_cot = ch.nguon(nguon).get(KHOA_COT_SO_SANH, [])
+    if not isinstance(cac_cot, list) or not all(
+        isinstance(cot, str) and cot.strip() for cot in cac_cot
+    ):
+        raise CauHinhError(
+            "Phai la danh sach ten cot.",
+            cot=f"nguon.{nguon}.{KHOA_COT_SO_SANH}",
+        )
+    return cac_cot
+
+def _khoa_so_sanh_trung(df: pd.DataFrame, ch: CauHinh) -> pd.DataFrame:
+    """Tao ban so sanh de nhan dien trung, chi chuan hoa nhung truong duoc quy dinh
+
+    Ban nay chi dung de goi duplicated(); bang ket qua van giu gia tri goc
+
+    Tham so:
+        df: bang da qua _chuan_bi_chuoi, co cot nguon
+        ch: doi tuong cau hinh
+
+    Tra ve:
+        Ban sao cua df, cung chi so dong, voi nhan danh muc da chuan hoa va
+        cac cot so sanh da doi ve chu thuong
+    """
+    khoa = df.copy(deep=True)
+
+    for nguon, nhom in df.groupby("nguon", sort=False):
+        idx = nhom.index
+
+        for cot in ("gioi_tinh", "nhom_benh"):
+            if cot in nhom.columns:
+                khoa[cot] = khoa[cot].astype("object")
+                khoa.loc[idx, cot] = _chuan_hoa_giu_nhan(
+                    nhom[cot], ch.chuan_hoa_danh_muc(cot)
+                )
+
+        if nguon == "who":
+            thong_tin = ch.nguon("who")
+            if "loai_chieu" in nhom.columns:
+                loai = _chuan_gia_tri_da_biet(
+                    nhom["loai_chieu"], thong_tin["loai_chieu_gioi"]
+                )
+                khoa["loai_chieu"] = khoa["loai_chieu"].astype("object")
+                khoa.loc[idx, "loai_chieu"] = loai
+                la_gioi = loai.eq(thong_tin["loai_chieu_gioi"]).fillna(False)
+
+                for cot in ("ma_chieu", "ten_chieu"):
+                    if cot in nhom.columns:
+                        khoa[cot] = khoa[cot].astype("object")
+                        idx_gioi = nhom.index[la_gioi]
+                        khoa.loc[idx_gioi, cot] = _chuan_hoa_giu_nhan(
+                            nhom.loc[idx_gioi, cot],
+                            ch.chuan_hoa_danh_muc("gioi_tinh"),
+                        )
+
+        for cot in _cac_cot_so_sanh(ch, nguon):
+            if cot in khoa.columns:
+                khoa[cot] = khoa[cot].astype("object")
+                khoa.loc[idx, cot] = _rut_gon_nhan(
+                    khoa.loc[idx, cot]
+                ).str.casefold()
+
+    return khoa
+
 def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
     """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
     Tham so: df: bang dau vao (cot nam, gioi_tinh, nhom_benh, gia_tri_who/gbd,...)
