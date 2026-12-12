@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
-from .lop_co_so import CauHinhError
+from .lop_co_so import CauHinhError, ThieuCotError
 from .cau_hinh import CauHinh
 from .phan_tich import PhanTichChiYTe
 
@@ -26,13 +26,23 @@ KIEU_GACH = ("", "//", "..", "xx")
 class VeBieuDo:
     """Dung bon hinh ket qua tu PhanTichChiYTe va luu vao thu muc dich."""
 
-    def __init__(self, phan_tich: PhanTichChiYTe) -> None:
+    def __init__(self, phan_tich: PhanTichChiYTe,
+                 ten_tep: tuple[str, ...] | list[str] = TEN_TEP_HINH,
+                 nhan_gioi_tinh: dict[str, str] | None = None,
+                 nhan_nhom_benh: dict[str, str] | None = None) -> None:
         """Khoi tao tren mot bo phan tich da san sang.
         Tham so: 
             phan_tich: doi tuong PhanTichChiYTe (quan he chua: lop nay chua doi tuong do).
+            ten_tep: ten bon tep png theo thu tu hinh 1 den hinh 4.
+            nhan_gioi_tinh, nhan_nhom_benh: nhan hien tren hinh; None thi dung mac dinh.
         Ngoai le:
-            CauHinhError: khi dpi_hing trong cau hinh nho hon 150."""
+            CauHinhError: khi dpi_hinh nho hon 150 hoac khong du 4 ten tep."""
         self._phan_tich = phan_tich
+        self._ten_tep = tuple(ten_tep)
+        self._nhan_gioi_tinh = dict(nhan_gioi_tinh or NHAN_GIOI_TINH)
+        self._nhan_nhom_benh = dict(nhan_nhom_benh or NHAN_NHOM_BENH)
+        if len(self._ten_tep) != 4:
+            raise CauHinhError("Can dung 4 ten tep hinh.", cot="tham_so.bieu_do.ten_tep")
         if phan_tich.tham_so.dpi_hinh < DPI_TOI_THIEU:
             raise CauHinhError(f"dpi_hinh phai tu {DPI_TOI_THIEU} tro len.")
 
@@ -48,13 +58,24 @@ class VeBieuDo:
             CauHinhError: khi tep co cau hinh khong hop le.
             BangRongError, ThieuCotError, CotRongError: khi bang sach khong hop le.
         """
-        return cls(PhanTichChiYTe.tu_cau_hinh(df, cau_hinh))
-    
-    @staticmethod
-    def _nhan_gioi(gioi: str) -> str:
-        """Ten gioi tinh de hien tren hinh."""
-        return NHAN_GIOI_TINH.get(gioi, str(gioi).title())
+        ch = cau_hinh if cau_hinh is not None else CauHinh.mac_dinh()
+        phan_tich = PhanTichChiYTe.tu_cau_hinh(df, ch)
+        thieu = [c for c in ch.cot_bat_buoc("bieu_do") if c not in phan_tich.cac_cot]
+        if thieu:
+            raise ThieuCotError(thieu)
+        cau_hinh_hinh = ch.tham_so_bieu_do
+        return cls(phan_tich, cau_hinh_hinh["ten_tep"], cau_hinh_hinh["nhan_gioi_tinh"],
+                   cau_hinh_hinh["nhan_nhom_benh"])
 
+    @property
+    def phan_tich(self) -> PhanTichChiYTe:
+        """Bo phan tich dang dung (chi doc)."""
+        return self._phan_tich
+    
+    def _nhan_gioi(self, gioi: str) -> str:
+        """Ten gioi tinh de hien tren hinh."""
+        return self._nhan_gioi_tinh.get(gioi, str(gioi).title())
+ 
     @staticmethod
     def _khoang_nam(bang: pd.DataFrame, cot_nam: str) -> str:
         """Chuoi khoang nam ``dau-cuoi`` cua bang, dung trong tieu de."""
@@ -160,7 +181,7 @@ class VeBieuDo:
                            ["dong_gop_nhom_benh"].reindex(cac_giai_doan).fillna(0.0))
                 truc.bar(vi_tri + (i - (len(cac_nhom) - 1) / 2) * be_rong, gia_tri.values,
                          width=be_rong, hatch=KIEU_GACH[i % len(KIEU_GACH)], edgecolor="black",
-                         label=NHAN_NHOM_BENH.get(nhom, nhom))
+                         label=self._nhan_nhom_benh.get(nhom, nhom))
             truc.axhline(0, color="black", linewidth=0.8)
             truc.set_xticks(vi_tri, cac_giai_doan)
             truc.set_title(self._nhan_gioi(gioi))
@@ -188,7 +209,7 @@ class VeBieuDo:
         cac_hinh = (self.ve_tuoi_tho(thay_doi), self.ve_chi_y_te(thay_doi),
                     self.ve_nam_tang_cham(bang), self.ve_dong_gop(dong_gop))
         duong_dan = []
-        for hinh, ten in zip(cac_hinh, TEN_TEP_HINH):
+        for hinh, ten in zip(cac_hinh, self._ten_tep):
             tep = thu_muc / ten
             hinh.savefig(tep, dpi=self._phan_tich.tham_so.dpi_hinh, bbox_inches="tight")
             logger.info("Da luu hinh %s", tep)
@@ -211,4 +232,6 @@ def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
         ThieuCotError: khi df thieu cot bat buoc.
         CotRongError: khi mot cot so lieu toan gia tri thieu.
     """
-    return VeBieuDo.tu_cau_hinh(df).ve_tat_ca(thu_muc_ra)
+    def __len__(self) -> int:
+        """So dong bang du lieu dang phan tich"""
+        return len(self._df)
