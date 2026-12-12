@@ -321,6 +321,121 @@ class LamSachNguon(ABC):
         """Bieu dien ngan gon, vd 'LamSachGBD()'"""
         return f"{type(self).__name__}()"
 
+class LamSachGBD(LamSachNguon):
+    """Chuan hoa GBD, khong loai pham vi ngoai cau hoi nghien cuu"""
+
+    TEN_NGUON = "gbd"
+
+    @staticmethod
+    def chuan_hoa_nhom_benh(
+        cot: pd.Series,
+        quy_tac: dict[str, str],
+    ) -> pd.Series:
+        """Chuan hoa nhan da biet, giu nhan benh khac"""
+        return _chuan_hoa_giu_nhan(cot, quy_tac)
+
+    def _xu_ly(self, ket: pd.DataFrame) -> pd.DataFrame:
+        """Chuan hoa gioi tinh, nhom benh, dieu kien loc va chuyen cac cot so
+
+        Tham so:
+            ket: ban sao cac dong GBD
+
+        Tra ve:
+            Bang GBD da chuan hoa; so am trong cot so bi coi la sai
+
+        Ngoai le:
+            CotRongError: khi gia_tri_gbd toan thieu
+        """
+        for cot in ("gioi_tinh", "nhom_benh"):
+            quy_tac = self._ch.chuan_hoa_danh_muc(cot)
+            moi = (
+                self.chuan_hoa_nhom_benh(ket[cot], quy_tac)
+                if cot == "nhom_benh"
+                else _chuan_hoa_giu_nhan(ket[cot], quy_tac)
+            )
+            self.danh_muc_chuan_hoa += _dem_doi(ket[cot], moi)
+            ket[cot] = moi
+
+        for cot, gia_tri in self._ch.loc_gbd().items():
+            if cot in ket.columns:
+                moi = _chuan_gia_tri_da_biet(ket[cot], gia_tri)
+                self.danh_muc_chuan_hoa += _dem_doi(ket[cot], moi)
+                ket[cot] = moi
+
+        for cot in self._ch.cot_bat_buoc("so_gbd"):
+            if cot in ket.columns:
+                self.kieu_sai += _doi_so(ket, cot, khong_am=True)
+
+        if ket["gia_tri_gbd"].isna().all():
+            raise CotRongError("gia_tri_gbd")
+        return ket
+
+class LamSachWHO(LamSachNguon):
+    """Lam sach WHO, giu ca chi so so hoc va noi dung dang chu"""
+
+    TEN_NGUON = "who"
+
+    @staticmethod
+    def chuan_hoa_gioi_tinh(
+        cot: pd.Series,
+        quy_tac: dict[str, str],
+    ) -> pd.Series:
+        """Chuan hoa nhan gioi da biet, giu nhan khac"""
+        return _chuan_hoa_giu_nhan(cot, quy_tac)
+
+    @staticmethod
+    def lay_so_tu_chuoi(cot: pd.Series) -> pd.Series:
+        """Doc so truoc '['; noi dung khong doc duoc thanh NaN"""
+        return _doc_so(cot)
+
+    def _xu_ly(self, ket: pd.DataFrame) -> pd.DataFrame:
+        """Chuan hoa gia tri loc, suy gioi_tinh tu ma_chieu, chuyen cot so
+
+        Gioi tinh chi duoc dien cho dong co loai_chieu bang loai_chieu_gioi
+        gia_tri_so_who thieu thi bo sung tu gia_tri_chuoi_who, khong noi suy
+
+        Tham so:
+            ket: ban sao cac dong WHO
+
+        Tra ve:
+            Bang WHO da chuan hoa
+        """
+        nguon = self._ch.nguon("who")
+
+        quy_uoc = dict(nguon.get("loc", {}))
+        quy_uoc["loai_chieu"] = nguon["loai_chieu_gioi"]
+        for cot, gia_tri in quy_uoc.items():
+            if cot in ket.columns:
+                moi = _chuan_gia_tri_da_biet(ket[cot], gia_tri)
+                self.danh_muc_chuan_hoa += _dem_doi(ket[cot], moi)
+                ket[cot] = moi
+
+        if "gioi_tinh" not in ket.columns:
+            ket["gioi_tinh"] = pd.NA
+
+        cu = ket["gioi_tinh"].copy()
+        la_gioi = (
+            ket["loai_chieu"].astype("string")
+            .eq(nguon["loai_chieu_gioi"]).fillna(False)
+        )
+        nhan = self.chuan_hoa_gioi_tinh(
+            ket["ma_chieu"],
+            self._ch.chuan_hoa_danh_muc("gioi_tinh"),
+        )
+        ket["gioi_tinh"] = ket["gioi_tinh"].astype("object")
+        ket.loc[la_gioi, "gioi_tinh"] = nhan.loc[la_gioi]
+        self.danh_muc_chuan_hoa += _dem_doi(cu, ket["gioi_tinh"])
+
+        for cot in self._ch.cot_bat_buoc("so_who"):
+            if cot in ket.columns:
+                self.kieu_sai += _doi_so(ket, cot)
+
+        if "gia_tri_chuoi_who" in ket.columns:
+            tu_chuoi = self.lay_so_tu_chuoi(ket["gia_tri_chuoi_who"])
+            ket["gia_tri_so_who"] = ket["gia_tri_so_who"].fillna(tu_chuoi)
+
+        return ket
+
 def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
     """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
     Tham so: df: bang dau vao (cot nam, gioi_tinh, nhom_benh, gia_tri_who/gbd,...)
