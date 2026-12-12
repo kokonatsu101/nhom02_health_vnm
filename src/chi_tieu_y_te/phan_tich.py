@@ -5,17 +5,22 @@ binh quan dau nguoi tang, ganh nang benh tat co giam cham tuong ung hay khong,
 va moi nhom benh dong gop bao nhieu vao su thay doi do o nam va nu."""
 from __future__ import annotations
 
-
+import logging
 from dataclasses import dataclass
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import logging
 
 from .cau_hinh import CauHinh
-from .lop_co_so import BangRongError, CotRongError, LoiDuAn, ThieuCotError
+from .lop_co_so import (
+    BangRongError,
+    CotRongError,
+    LoiDuAn,
+    ThieuCotError,
+)
 
 logger = logging.getLogger(__name__)
-
 
 CAC_THONG_KE_MO_TA = {
     "mean": "trung_binh",
@@ -24,6 +29,167 @@ CAC_THONG_KE_MO_TA = {
     "min": "nho_nhat",
     "max": "lon_nhat",
 }
+
+def _yeu_cau_cot(df: pd.DataFrame, cac_cot: list[str]) -> None:
+    thieu = [cot for cot in cac_cot if cot not in df.columns]
+    if thieu:
+        raise ThieuCotError(thieu)
+
+class ChuanBiPhanTich:
+    """Chon chi so nghien cuu va ghep bang trong bo nho."""
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Nhan cau hinh da kiem tra."""
+        self._ch = cau_hinh
+
+    def _loc(self, df: pd.DataFrame, dieu_kien: dict[str, str]) -> pd.DataFrame:
+        _yeu_cau_cot(df, list(dieu_kien))
+        giu = pd.Series(True, index=df.index)
+        for cot, gia_tri in dieu_kien.items():
+            giu &= (
+                df[cot].astype("string").str.strip()
+                .eq(str(gia_tri)).fillna(False)
+            )
+        return df.loc[giu].copy()
+
+    def _ghep(
+        self,
+        trai: pd.DataFrame,
+        phai: pd.DataFrame,
+        khoa: list[str],
+        ten: str,
+    ) -> pd.DataFrame:
+        if phai.duplicated(khoa).any() or phai[khoa].isna().any().any():
+            raise LoiDuAn(f"Bang {ten} co khoa thieu hoac trung.", cot=khoa)
+
+        khoa_trai = set(trai[khoa].itertuples(index=False, name=None))
+        khoa_phai = set(phai[khoa].itertuples(index=False, name=None))
+
+        logger.info(
+            "[ghep %s] chi o GBD=%d; chi o nguon=%d",
+            ten, len(khoa_trai - khoa_phai), len(khoa_phai - khoa_trai),
+        )
+
+        trung = (set(trai.columns) & set(phai.columns)) - set(khoa)
+        if trung:
+            raise LoiDuAn("Cot trung khi ghep.", cot=sorted(trung))
+
+        return trai.merge(
+            phai, on=khoa, how="left", validate="many_to_one"
+        )
+
+    def tao(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Chon va ghep bang nghien cuu, khong ghi tep.
+        Tham so:
+            df: bang sach day du co nguon, hoac bang rong da chuan bi.
+        Tra ve:
+            Bang rong theo nam, gioi tinh va nhom benh.
+        Ngoai le:
+            LoiDuAn: khi nguon, chi so hoac khoa khong hop le.
+        """
+        if not isinstance(df, pd.DataFrame):
+            raise LoiDuAn("Dau vao phai la DataFrame.")
+        if df.empty:
+            raise BangRongError()
+        if "nguon" not in df.columns:
+            return df.copy(deep=True)
+
+        _yeu_cau_cot(df, ["nguon", "nam"])
+        dau, cuoi = self._ch.khoang_nam
+        nam = pd.to_numeric(df["nam"], errors="coerce")
+
+        giu = (
+            nam.between(dau, cuoi)
+            & nam.mod(1).eq(0)
+            & ~nam.isin(self._ch.tham_so("nam_loai_tru"))
+        ).fillna(False)
+
+        trong_nam = df.loc[giu].copy()
+        trong_nam["nam"] = nam.loc[giu].astype("int64")
+
+        gbd = trong_nam.loc[trong_nam["nguon"].eq("gbd")].copy()
+        who = trong_nam.loc[trong_nam["nguon"].eq("who")].copy()
+        if gbd.empty or who.empty:
+            raise LoiDuAn("Khong co du GBD va WHO trong pham vi nghien cuu.")
+
+        gbd = self._loc(gbd, self._ch.loc_gbd())
+        nhom_hop_le = set(self._ch.chuan_hoa_danh_muc("nhom_benh").values())
+        gioi_hop_le = set(self._ch.chuan_hoa_danh_muc("gioi_tinh").values())
+
+        gbd = gbd.loc[
+            gbd["nhom_benh"].isin(nhom_hop_le)
+            & gbd["gioi_tinh"].isin(gioi_hop_le)
+        ].copy()
+
+        khoa = ["nam", "gioi_tinh", "nhom_benh"]
+        _yeu_cau_cot(gbd, khoa + ["gia_tri_gbd"])
+        gbd = gbd[khoa + ["gia_tri_gbd"]].drop_duplicates()
+        gbd = gbd.dropna(subset=khoa + ["gia_tri_gbd"])
+        gbd = gbd.rename(columns={"gia_tri_gbd": "daly_chuan_hoa_tuoi"})
+
+        if gbd.empty:
+            raise BangRongError()
+        if gbd.duplicated(khoa).any():
+            raise LoiDuAn("GBD trung khoa nhung khac gia tri.", cot=khoa)
+
+        nguon_who = self._ch.nguon("who")
+        who = self._loc(who, nguon_who.get("loc", {}))
+        anh_xa = self._ch.chi_so_who()
+        who = who.loc[who["ma_chi_so_who"].isin(anh_xa.values())].copy()
+
+        ket = gbd
+        theo_nam = set(nguon_who["chi_so_theo_nam"])
+
+        for ten, ma in anh_xa.items():
+            nhom = who.loc[who["ma_chi_so_who"].eq(ma)].copy()
+            if nhom.empty:
+                if ten in nguon_who["chi_so_bat_buoc"]:
+                    raise LoiDuAn(f"Thieu chi so WHO bat buoc: {ten}.")
+                continue
+
+            if ten in theo_nam:
+                loai = nhom["loai_chieu"].astype("string")
+                ma_chieu = nhom["ma_chieu"].astype("string")
+                khong_chieu = (
+                    loai.fillna("").eq("") & ma_chieu.fillna("").eq("")
+                )
+                la_chung = (
+                    loai.eq(nguon_who["loai_chieu_gioi"]).fillna(False)
+                    & nhom["gioi_tinh"]
+                    .eq(nguon_who["gioi_tinh_chung"]).fillna(False)
+                )
+                if not (khong_chieu | la_chung).all():
+                    raise LoiDuAn(f"Chi so {ten} co chieu chua duoc ho tro.")
+                khoa_who = ["nam"]
+            else:
+                khoa_who = ["nam", "gioi_tinh"]
+                hop_le = (
+                    nhom["loai_chieu"].eq(nguon_who["loai_chieu_gioi"])
+                    & nhom["gioi_tinh"].isin(gioi_hop_le)
+                ).fillna(False)
+                if not hop_le.all():
+                    raise LoiDuAn(f"Chi so {ten} co gioi tinh khong hop le.")
+
+            bang = (
+                nhom[khoa_who + ["gia_tri_so_who"]]
+                .drop_duplicates()
+                .rename(columns={"gia_tri_so_who": ten})
+            )
+            ket = self._ghep(ket, bang, khoa_who, ten)
+
+        if "chi_so_gia" in trong_nam.columns:
+            gia = trong_nam.loc[
+                trong_nam["nguon"].eq("chi_so_gia"),
+                ["nam", "chi_so_gia"],
+            ].drop_duplicates()
+            if not gia.empty:
+                ket = self._ghep(ket, gia, ["nam"], "chi_so_gia")
+
+        logger.info(
+            "[chuan-bi-phan-tich] bang sach=%d; bang nghien cuu=%d",
+            len(df), len(ket),
+        )
+        return ket.reset_index(drop=True)
 
 @dataclass(frozen=True)
 class ThamSoPhanTich:
