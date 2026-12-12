@@ -272,53 +272,68 @@ class PhanTichChiYTe:
             CotRongError: khi mot cot du lieu toan gia tri thieu
         """
         self._tham_so = tham_so
-        self._kiem_tra(df)
-        self._df = df.copy()
+        if not isinstance(df, pd.DataFrame):
+            raise LoiDuAn("Dau vao phan tich phai la DataFrame.")
+
+        if "nguon" in df.columns:
+            ch = tham_so.cau_hinh or CauHinh.mac_dinh()
+            bang = ChuanBiPhanTich(ch).tao(df)
+        else:
+            bang = df.copy(deep=True)
+
+        self._kiem_tra(bang)
+
+        if tham_so.cau_hinh is not None:
+            dau, cuoi = tham_so.cau_hinh.khoang_nam
+            bang = bang.loc[
+                bang[tham_so.cot_nam].between(dau, cuoi)
+            ].copy()
+            self._kiem_tra(bang)
+
+        self._df = bang
 
     @classmethod
-    def tu_cau_hinh(cls, df: pd.DataFrame, 
-                        cau_hinh: CauHinh | None = None) -> "PhanTichChiYTe":
-        """Tao doi tuong tu bang sach (dang dai hoac rong) va cau hinh hien hanh
-            Tham so:
-                df: bang du lieu da lam sach
-                cau_hinh: cau hinh; None thi dung CauHinh.mac_dinh()
-            Tra ve:
-                Doi tuong PhanTichChiYTe san sang phan tich
-            Ngoai le:
-                CauHinhError: khi cau hinh khong hop le
-                BangRongError, ThieuCotError, CotRongError: nhu ``__init__``
-        """
-        ch = cau_hinh if cau_hinh is not None else CauHinh.mac_dinh()
-        tham_so = ThamSoPhanTich.tu_cau_hinh(ch)
-        return cls(TaoBangPhanTich(ch, tham_so).tao(df), tham_so)
+    def tu_tep_cau_hinh(cls, df: pd.DataFrame, 
+                        duong_dan: str | Path | None = None,) -> PhanTichChiYTe:
+        """Tao doi tuong PhanTichChiYTe tu bang du lieu va cau hinh.
+        Tham so:
+            df: Bang du lieu da lam sach.
+            duong_dan: Duong dan den tep cau hinh; None thi dung
+                cau hinh mac dinh.
+        Tra ve:
+            Doi tuong PhanTichChiYTe san sang phan tich.
+    """
+        ch = (
+            CauHinh.mac_dinh()
+            if duong_dan is None else CauHinh.tu_tep(duong_dan)
+        )
+        return cls(df, ThamSoPhanTich.tu_cau_hinh(ch))
 
     @property
     def tham_so(self) -> ThamSoPhanTich:
         """Tham so phan tich dang dung (chi doc)"""
         return self._tham_so
 
+    @property
+    def cac_nhom_benh(self) -> list[str]:
+        """Cac nhom thanh phan duoc khai bao, khong gom nhom tong."""
+        ts = self._tham_so
+        if ts.cau_hinh is not None:
+            nhom = ts.cau_hinh.chuan_hoa_danh_muc("nhom_benh").values()
+        else:
+            nhom = self._df[ts.cot_nhom_benh].dropna().unique()
+        return sorted(set(nhom) - {ts.nhom_benh_tong})    
+
     def __repr__(self) -> str:
         """Tom tat so dong, gioi tinh phan tich va phan vi nguong"""
         ts = self._tham_so
         return (f"PhanTichChiYTe(so_dong={len(self._df)}, gioi_tinh={list(ts.gioi_tinh)}, "
-                f"phan_vi=({ts.phan_vi_tang_it}, {ts.phan_vi_giam_it}))")
+                f"phan_vi={ts.phan_vi_nguong})")
 
     def __len__(self) -> int:
         """So dong bang du lieu dang phan tich"""
         return len(self._df)
-
-    @property
-    def cac_cot(self) -> list[str]:
-        """Ten cac cot cua bang phan tich dang rong."""
-        return list(self._df.columns)
-
-    @property
-    def cac_nhom_benh(self) -> list[str]:
-        """Cac nhom benh thanh phan (khong gom tu tong), sap xep theo ten"""
-        ts = self._tham_so
-        nhom = self._df[ts.cot_nhom_benh].dropna().unique().tolist()
-        return sorted(n for n in nhom if n != ts.nhom_benh_tong)
-
+    
     @staticmethod
     def _khoa(*phan: object) -> str:
         """Ghep cac phan thanh mot khoa chu thuong, noi bang gach duoi"""
@@ -326,7 +341,9 @@ class PhanTichChiYTe:
     
     def _lam_tron(self, so:float) -> float|None:
         """Lam tron theo cau hinh; tra None neu là NaN de ghi duoc vao JSON"""
-        return None if pd.isna(so) else round(float(so), self._tham_so.so_chu_so_lam_tron)        
+        if pd.isna(so) or not np.isfinite(float(so)):
+            return None
+        return round(float(so), self._tham_so.so_chu_so_lam_tron)       
 
     def _kiem_tra(self, df: pd.DataFrame) -> None:
         """Kiem tra tinh hop le cua du lieu dau vao"""
