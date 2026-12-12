@@ -841,95 +841,185 @@ class PhanTichChiYTe:
 
     def tong_quan_ca_giai_doan(self, thay_doi: pd.DataFrame) -> pd.DataFrame:
         """Tom tat nam dau - nam cuoi: tuoi tho, chi y te cong thuc va DALY tat ca.
-            Tham so: 
-                thay_doi: bang tra ve tu tinh_thay_doi
-            Tra ve:
-                Bang moi, moi dong la mot gioi tinh: nam_dau, nam_cuoi,
-                    tuoi_tho_dau, tuoi_tho_cuoi, he_so_chi_y_te_cong_thuc(cuoi / dau),
-                    daly_dau, daly_cuoi.
+        Tham so: 
+            thay_doi: bang tra ve tu tinh_thay_doi
+        Tra ve:
+            Bang moi, moi dong la mot gioi tinh: nam_dau, nam_cuoi,
+            tuoi_tho_dau, tuoi_tho_cuoi, he_so_chi_y_te_cong_thuc(cuoi / dau),
+            daly_dau, daly_cuoi.
         """
         ts = self._tham_so
-        dong = []
+        cac_dong = []
         for gioi, nhom in thay_doi.groupby(ts.cot_gioi_tinh):
             nhom = nhom.sort_values(ts.cot_nam)
             dau, cuoi = nhom.iloc[0], nhom.iloc[-1]
-            dong.append({
-                ts.cot_gioi_tinh: gioi, "nam_dau": int(dau[ts.cot_nam]),
+            mau = dau["chi_y_te_cong_thuc"]
+            he_so = (
+                cuoi["chi_y_te_cong_thuc"] / mau
+                if pd.notna(mau) and abs(mau) > ts.sai_so_mau_so
+                else np.nan
+            )
+            cac_dong.append({
+                ts.cot_gioi_tinh: gioi,
+                "nam_dau": int(dau[ts.cot_nam]),
                 "nam_cuoi": int(cuoi[ts.cot_nam]),
-                "tuoi_tho_dau": dau["tuoi_tho"], "tuoi_tho_cuoi": cuoi["tuoi_tho"],
-                "he_so_chi_y_te_cong_thuc": cuoi["chi_y_te_cong_thuc"] / dau["chi_y_te_cong_thuc"],
+                "tuoi_tho_dau": dau["tuoi_tho"],
+                "tuoi_tho_cuoi": cuoi["tuoi_tho"],
+                "he_so_chi_y_te_cong_thuc": he_so,
                 "daly_dau": dau["daly_chuan_hoa_tuoi_tat_ca"],
                 "daly_cuoi": cuoi["daly_chuan_hoa_tuoi_tat_ca"],
             })
-        return pd.DataFrame(dong)
+        return pd.DataFrame(cac_dong)
 
 
     def tong_hop(self, theo: list[str]) -> pd.DataFrame:
-        """Tong hop so lieu theo cac cot duoc chi dinh.
-
+        """Tong hop theo dung muc quan sat cua tung chi so.
         Tham so:
-            theo: danh sach ten cot dung de nhom.
-
+            theo: cac cot nhom, khong rong va khong trung.
         Tra ve:
-            Bang moi, moi dong la mot nhom, cot so_dong va cac cot <cot>_<thong ke>.
-
+            Bang tong hop gom cac cot trong `theo`, `so_dong`, cung cac cot
+            thong ke (`<cot>_<thong_ke>`) va `<cot>_so_quan_sat` cho tung chi so.
+            Khi khong nhom theo cot benh, DALY chi tinh tren dong `nhom_benh_tong`.
         Ngoai le:
-            ThieuCotError: khi mot ten cot trong `theo` khong co trong bang.
+            LoiDuAn: khi ``theo`` rong hoac ten cot trung nhau
+            ThieuCotError: khi ``theo`` chua cot khong ton tai
+                trong bang (tu _yeu_cau_cot) 
         """
-        if not theo:
-            raise LoiDuAn("Danh sach cot nhom 'theo' khong duoc rong.")
-        thieu = [c for c in theo if c not in self._df.columns]
-        if thieu:
-            raise ThieuCotError(thieu)
-        nhom = self._df.groupby(theo)
-        bang = nhom[self._tham_so.cot_so_lieu].agg(list(CAC_THONG_KE_MO_TA))
-        bang.columns = [f"{c}_{CAC_THONG_KE_MO_TA[s]}" for c, s in bang.columns]
-        bang.insert(0, "so_dong", nhom.size())
-        return bang.reset_index()
+        if not theo or len(theo) != len(set(theo)):
+            raise LoiDuAn(
+                "Danh sach cot nhom phai khong rong va khong trung."
+            )
+
+        _yeu_cau_cot(self._df, theo)
+        ts = self._tham_so
+
+        ket = (
+            self._df.groupby(theo, dropna=False)
+            .size()
+            .to_frame("so_dong")
+        )
+
+        cac_khoa = {
+            ts.cot_tuoi_tho: [ts.cot_nam, ts.cot_gioi_tinh],
+            ts.cot_chi_cong: [ts.cot_nam],
+            ts.cot_daly: [
+                ts.cot_nam,
+                ts.cot_gioi_tinh,
+                ts.cot_nhom_benh,
+            ],
+        }
+
+        for cot, khoa_goc in cac_khoa.items():
+            bang = self._df
+
+            if cot == ts.cot_daly and ts.cot_nhom_benh not in theo:
+                bang = bang.loc[
+                    bang[ts.cot_nhom_benh].eq(ts.nhom_benh_tong)
+                ]
+
+            khoa = list(dict.fromkeys(theo + khoa_goc))
+            bang = (
+                bang.dropna(subset=[cot])
+                .drop_duplicates(subset=khoa)
+            )
+            nhom = bang.groupby(theo, dropna=False)[cot]
+            thong_ke = nhom.agg(list(CAC_THONG_KE_MO_TA))
+            thong_ke.columns = [
+                f"{cot}_{CAC_THONG_KE_MO_TA[ten]}"
+                for ten in thong_ke.columns
+            ]
+            thong_ke[f"{cot}_so_quan_sat"] = nhom.count()
+            ket = ket.join(thong_ke, how="left")
+
+        for cot in ts.cot_so_lieu:
+            ten_dem = f"{cot}_so_quan_sat"
+            ket[ten_dem] = ket[ten_dem].fillna(0).astype("int64")
+
+        return ket.reset_index()
 
     def tra_loi(self) -> dict[str, object]:
         """Ghep cau tra loi cuoi thanh cac khoa phang, ghi duoc vao tom_tat.json
         Tra ve:
-            Tu dien khoa chuoi -> so hoac chuoi, moi khoa ket thuc bang ten gioi tinh
-            (vd "so_nam_tang_cham_nam", "ty_le_dong_thoi_nu",
-            "nhom_benh_dong_gop_lon_nhat_nam"), cung cac khoa dong gop theo nhom benh.
+            Tu dien anh xa khoa chuoi sang gia tri (so, chuoi, bool hoac None),
+            gom cac khoa chung (`so_dong_bang_nghien_cuu`, `co_so_gia_chi_y_te`, ...),
+            cac khoa tong hop theo gioi tinh (ket thuc bang `_<gioi_tinh>`),
+            va cac khoa ty le dong gop theo tung cap gioi tinh - nhom benh.
         """
         ts = self._tham_so
-        thay_doi = self.tinh_thay_doi()
-        bang = self.danh_dau_nam_tang_it(thay_doi)
-        kq: dict[str, object] = {
+        thay = self.tinh_thay_doi()
+        bang = self.danh_dau_nam_tang_it(thay)
+        ket: dict[str, object] = {
+            "so_dong_bang_nghien_cuu": len(self),
             "chi_y_te_da_quy_ve_gia_co_dinh": bool(ts.cot_chi_so_gia),
-            "phan_vi_tang_it": ts.phan_vi_tang_it,
-            "phan_vi_giam_it": ts.phan_vi_giam_it,
+            "co_so_gia_chi_y_te": (
+                "gia_co_dinh" if ts.cot_chi_so_gia else "gia_hien_hanh"
+            ),
+            "phan_vi_nguong": ts.phan_vi_nguong,
         }
-        for _, d in self.tong_quan_ca_giai_doan(thay_doi).iterrows():
-            g = d[ts.cot_gioi_tinh]
-            for ten in ("tuoi_tho_dau", "tuoi_tho_cuoi", "he_so_chi_y_te_cong_thuc",
+
+        for _, dong in self.tong_quan_ca_giai_doan(thay).iterrows():
+            gioi = dong[ts.cot_gioi_tinh]
+            for ten in ("tuoi_tho_dau", "tuoi_tho_cuoi", 
+                        "he_so_chi_y_te_cong_thuc",
                         "daly_dau", "daly_cuoi"):
-                kq[self._khoa(ten, g)] = self._lam_tron(d[ten])
-        for _, d in self.so_sanh_ganh_nang(bang).iterrows():
-            g = d[ts.cot_gioi_tinh]
-            cua_gioi = bang[bang[ts.cot_gioi_tinh] == g]
+                ket[self._khoa(ten, gioi)] = self._lam_tron(dong[ten])
+
+        cot_du = [
+            "thay_doi_tuoi_tho",
+            "thay_doi_daly_chuan_hoa",
+            "thay_doi_chi_y_te_cong_phan_tich",
+        ]
+        
+        for _, dong in self.so_sanh_ganh_nang(bang).iterrows():
+            gioi = dong[ts.cot_gioi_tinh]
+            cua_gioi = bang.loc[bang[
+                ts.cot_gioi_tinh].eq(gioi)
+            ].dropna(subset=cot_du)
+
             for cot, ten in (("tang_cham_du_chi_tang", "cac_nam_tang_cham"),
                              ("co_dong_thoi", "cac_nam_co_dong_thoi")):
                 nam = cua_gioi.loc[cua_gioi[cot], ts.cot_nam]
-                kq[self._khoa(ten, g)] = ", ".join(str(int(n)) for n in nam)
-            kq[self._khoa("so_nam_tang_cham", g)] = int(d["so_nam_tang_cham"])
-            kq[self._khoa("so_nam_co_dong_thoi", g)] = int(d["so_nam_co_dong_thoi"])
-            for ten in ("ty_le_dong_thoi", "ty_le_daly_giam_it_nam_con_lai",
-                        "thay_doi_daly_tb_nam_tang_cham", "thay_doi_daly_tb_nam_con_lai",
-                        "tuong_quan"):
-                kq[self._khoa(ten, g)] = self._lam_tron(d[ten])
+                ket[self._khoa(ten, gioi)] = ", ".join(str(int(n)) for n in nam)
+            for ten in ("so_nam_tang_cham", "so_nam_co_dong_thoi"):
+                ket[self._khoa(ten, gioi)] = int(dong[ten])
+
+            for ten in (
+                "ty_le_dong_thoi",
+                "ty_le_daly_giam_it_nam_con_lai",
+                "thay_doi_daly_tb_nam_tang_cham",
+                "thay_doi_daly_tb_nam_con_lai",
+                "tuong_quan",
+            ):
+                ket[self._khoa(ten, gioi)] = self._lam_tron(dong[ten])
+
         dong_gop = self.dong_gop_nhom_benh(bang, [])
-        for _, d in dong_gop.iterrows():
-            ten = self._khoa("dong_gop_ca_giai_doan", d[ts.cot_gioi_tinh], d[ts.cot_nhom_benh])
-            kq[ten] = self._lam_tron(d["ty_le_dong_gop_nhom_benh"])
+
+        for _, dong in dong_gop.iterrows():
+            ten = self._khoa(
+                "dong_gop_ca_giai_doan",
+                dong[ts.cot_gioi_tinh],
+                dong[ts.cot_nhom_benh],
+            )
+            ket[ten] = self._lam_tron(dong["ty_le_dong_gop_nhom_benh"])
+
         for gioi, nhom in dong_gop.groupby(ts.cot_gioi_tinh):
-            lon_nhat = nhom.loc[nhom["ty_le_dong_gop_nhom_benh"].idxmax(), ts.cot_nhom_benh]
-            kq[self._khoa("nhom_benh_dong_gop_lon_nhat", gioi)] = lon_nhat
-        logger.info("Phan tich xong %r: %d dong vao, %d nam, %d khoa ket qua",
-                    self, len(self), len(bang), len(kq))
-        return kq 
+            ket[self._khoa("so_nam_du_du_lieu_dong_gop", gioi)] = int(
+                nhom["so_nam"].max()
+            )
+
+            hop_le = nhom.dropna(
+                subset=["ty_le_dong_gop_nhom_benh"]
+            )
+            ten = self._khoa("nhom_benh_dong_gop_lon_nhat", gioi)
+
+            ket[ten] = (
+                hop_le.loc[
+                    hop_le["ty_le_dong_gop_nhom_benh"].idxmax(),
+                    ts.cot_nhom_benh,
+                ] if not hop_le.empty else None
+            )
+
+        return ket 
     
 def tong_hop(df: pd.DataFrame, theo: list[str]) ->pd.DataFrame:
     """Tong hop so lieu cac cot chi dinh
