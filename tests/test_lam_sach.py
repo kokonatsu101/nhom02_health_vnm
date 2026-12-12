@@ -113,3 +113,44 @@ def test_lam_sach_cot_nam_toan_thieu(api, loi, bang_lam_sach):
 
     with pytest.raises(loi.CotRongError):
         api.lam_sach(bang)
+
+def test_thong_ke_lam_sach_dung_bon_khoa(api, bang_lam_sach):
+    """Thong ke co dung bon khoa va gia tri nguyen khong am"""
+    sau = api.lam_sach(bang_lam_sach)
+    ket = api.thong_ke_lam_sach(bang_lam_sach, sau)
+
+    assert set(ket) == {
+        "gia_tri_thieu",
+        "ban_ghi_trung",
+        "kieu_sai",
+        "danh_muc_chuan_hoa",
+    }
+    assert all(type(x) is int and x >= 0 for x in ket.values())
+
+
+def test_thong_ke_lam_sach_bat_bien_tep_mau(api, bang_lam_sach):
+    """Doi chieu bon thong ke voi dap an tinh tay cua tep mau"""
+    sau = api.lam_sach(bang_lam_sach)
+
+    assert api.thong_ke_lam_sach(bang_lam_sach, sau) == {
+        "gia_tri_thieu": 1,
+        "ban_ghi_trung": 1,
+        "kieu_sai": 0,
+        "danh_muc_chuan_hoa": 5,
+    }
+
+
+def test_thong_ke_lam_sach_bang_truoc_rong(api, loi, bang_lam_sach):
+    """Thong ke bang truoc rong phai bao loi"""
+    rong = bang_lam_sach.iloc[:0]
+
+    with pytest.raises(loi.BangRongError):
+        api.thong_ke_lam_sach(rong, rong)
+
+
+def test_thong_ke_lam_sach_sau_khong_khop(api, loi, bang_lam_sach):
+    """Khong tra thong ke nhu binh thuong cho bang sau bi cat bot"""
+    sau = api.lam_sach(bang_lam_sach)
+
+    with pytest.raises(loi.LoiDuAn):
+        api.thong_ke_lam_sach(bang_lam_sach, sau.head(1))
