@@ -232,6 +232,36 @@ def _khoa_so_sanh_trung(df: pd.DataFrame, ch: CauHinh) -> pd.DataFrame:
 
     return khoa
 
+def _doi_so(
+    bang: pd.DataFrame,
+    cot: str,
+    khong_am: bool = False,
+    duong: bool = False,
+) -> int:
+    """Doi mot cot cua bang sang so (sua tai cho) va luu ban goc vao cot <cot>_goc
+
+    Tham so:
+        bang: bang can doi; bi sua truc tiep (goi tren ban sao)
+        cot: ten cot can doi.
+        khong_am: True thi so am bi coi la sai (thanh NaN)
+        duong: True thi so <= 0 bi coi la sai (uu tien hon khong_am)
+
+    Tra ve:
+        So o co gia tri nhung khong doc duoc hoac vi pham dieu kien dau
+    """
+    goc = bang[cot].copy()
+    if f"{cot}_goc" not in bang.columns:
+        bang[f"{cot}_goc"] = goc
+
+    moi = _doc_so(goc)
+    if duong:
+        moi = moi.where(moi > 0)
+    elif khong_am:
+        moi = moi.where(moi >= 0)
+
+    bang[cot] = moi
+    return int((goc.notna() & moi.isna()).sum())
+
 def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
     """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
     Tham so: df: bang dau vao (cot nam, gioi_tinh, nhom_benh, gia_tri_who/gbd,...)
