@@ -262,6 +262,65 @@ def _doi_so(
     bang[cot] = moi
     return int((goc.notna() & moi.isna()).sum())
 
+class LamSachNguon(ABC):
+    """Giao dien chung cua bo lam sach mot nguon du lieu
+
+    Lop con khai bao TEN_NGUON (trung voi khoa trong cot va nguon cua cau hinh)
+    va cai dat _xu_ly. Phuong thuc ap_dung (mau khuon) kiem tra cot bat buoc,
+    tao ban sao, dat lai bo dem roi goi _xu_ly, nen dau vao khong bi sua
+
+    Thuoc tinh:
+        TEN_NGUON: ten nguon ma lop xu ly
+        kieu_sai: so o sai kieu cua lan ap_dung gan nhat
+        danh_muc_chuan_hoa: so o danh muc bi doi cua lan ap_dung gan nhat
+    """
+
+    TEN_NGUON: ClassVar[str]
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Nhan cau hinh va khoi tao bo dem
+
+        Tham so:
+            cau_hinh: doi tuong CauHinh da kiem tra
+        """
+        self._ch = cau_hinh
+        self.kieu_sai = 0
+        self.danh_muc_chuan_hoa = 0
+
+    def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Lam sach cac dong cua nguon nay
+
+        Tham so:
+            df: cac dong cua nguon (cung gia tri cot nguon); khong bi sua
+
+        Tra ve:
+            Bang moi da lam sach, giu nguyen chi so dong
+
+        Ngoai le:
+            ThieuCotError: khi thieu cot trong cot.<TEN_NGUON> cua cau hinh
+            CotRongError: khi cot gia tri chinh toan thieu (tuy lop con)
+        """
+        _yeu_cau_cot(df, self._ch.cot_bat_buoc(self.TEN_NGUON))
+        ket = df.copy()
+        self.kieu_sai = 0
+        self.danh_muc_chuan_hoa = 0
+        return self._xu_ly(ket)
+
+    @abstractmethod
+    def _xu_ly(self, ket: pd.DataFrame) -> pd.DataFrame:
+        """Cac buoc rieng cua nguon, chay tren ban sao va cap nhat bo dem
+
+        Tham so:
+            ket: ban sao cua bang dau vao, duoc phep sua
+
+        Tra ve:
+            Bang da lam sach
+        """
+
+    def __repr__(self) -> str:
+        """Bieu dien ngan gon, vd 'LamSachGBD()'"""
+        return f"{type(self).__name__}()"
+
 def lam_sach(df: pd.DataFrame)-> pd.DataFrame:
     """Lam sach bang du lieu suc khoe da hop nhat 2 nguon
     Tham so: df: bang dau vao (cot nam, gioi_tinh, nhom_benh, gia_tri_who/gbd,...)
