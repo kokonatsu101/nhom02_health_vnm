@@ -114,6 +114,7 @@ def test_lam_sach_cot_nam_toan_thieu(api, loi, bang_lam_sach):
     with pytest.raises(loi.CotRongError):
         api.lam_sach(bang)
 
+
 def test_thong_ke_lam_sach_dung_bon_khoa(api, bang_lam_sach):
     """Thong ke co dung bon khoa va gia tri nguyen khong am"""
     sau = api.lam_sach(bang_lam_sach)
@@ -139,7 +140,6 @@ def test_thong_ke_lam_sach_bat_bien_tep_mau(api, bang_lam_sach):
         "danh_muc_chuan_hoa": 5,
     }
 
-
 def test_thong_ke_lam_sach_bang_truoc_rong(api, loi, bang_lam_sach):
     """Thong ke bang truoc rong phai bao loi"""
     rong = bang_lam_sach.iloc[:0]
@@ -154,3 +154,88 @@ def test_thong_ke_lam_sach_sau_khong_khop(api, loi, bang_lam_sach):
 
     with pytest.raises(loi.LoiDuAn):
         api.thong_ke_lam_sach(bang_lam_sach, sau.head(1))
+
+def test_lam_sach_trung_khac_hoa_thuong(api, bang_lam_sach):
+    """Nhan dien ban sao chi khac cach viet danh muc"""
+    them = bang_lam_sach.iloc[[0]].copy()
+    them["gioi_tinh"] = "male"
+    them["nhom_benh"] = "ALL CAUSES"
+    them["nhom_tuoi"] = "<5 YEARS"
+
+    truoc = pd.concat(
+        [bang_lam_sach, them],
+        ignore_index=True,
+    )
+    sau = api.lam_sach(truoc)
+
+    assert len(sau) == 4
+    assert api.thong_ke_lam_sach(truoc, sau)["ban_ghi_trung"] == 2
+
+
+def test_lam_sach_khac_nam_khong_la_trung(api, bang_lam_sach):
+    """Khong xoa nham quan sat khac nam"""
+    them = bang_lam_sach.iloc[[0]].copy()
+    them["nam"] = "1991"
+    them["gioi_tinh"] = "male"
+    them["nhom_benh"] = "ALL CAUSES"
+
+    truoc = pd.concat(
+        [bang_lam_sach, them],
+        ignore_index=True,
+    )
+    sau = api.lam_sach(truoc)
+
+    assert len(sau) == 5
+    assert 1991 in set(sau["nam"])
+
+
+def test_lam_sach_khac_gia_tri_khong_la_trung(api, bang_lam_sach):
+    """Khong xoa nham ban ghi khac gia tri do luong"""
+    them = bang_lam_sach.iloc[[0]].copy()
+    them["gia_tri_gbd"] = "999"
+    them["gioi_tinh"] = "male"
+
+    truoc = pd.concat(
+        [bang_lam_sach, them],
+        ignore_index=True,
+    )
+    sau = api.lam_sach(truoc)
+
+    assert len(sau) == 5
+    assert 999.0 in sau.loc[
+        sau["nguon"].eq("gbd"),
+        "gia_tri_gbd",
+    ].tolist()
+
+
+def test_lam_sach_nguon_khong_tao_truc_tiep(cau_hinh_mau):
+    """LamSachNguon la lop truu tuong, khong tao doi tuong truc tiep"""
+    mo_dun = import_module("chi_tieu_y_te.lam_sach")
+
+    with pytest.raises(TypeError):
+        mo_dun.LamSachNguon(cau_hinh_mau)
+
+
+def test_lam_sach_nguon_hai_lop_ke_thua(cau_hinh_mau, bang_lam_sach):
+    """LamSachGBD va LamSachWHO ke thua LamSachNguon va dung chung ap_dung"""
+    mo_dun = import_module("chi_tieu_y_te.lam_sach")
+
+    for lop, ten in (
+        (mo_dun.LamSachGBD, "gbd"),
+        (mo_dun.LamSachWHO, "who"),
+    ):
+        assert issubclass(lop, mo_dun.LamSachNguon)
+        assert lop.ap_dung is mo_dun.LamSachNguon.ap_dung
+
+        bo = lop(cau_hinh_mau)
+        assert isinstance(bo, mo_dun.LamSachNguon)
+        assert bo.TEN_NGUON == ten
+
+        nhom = bang_lam_sach.loc[bang_lam_sach["nguon"].eq(ten)]
+        truoc = nhom.copy(deep=True)
+        ket = bo.ap_dung(nhom)
+
+        assert_frame_equal(truoc, nhom)
+        assert ket.index.equals(nhom.index)
+        assert isinstance(bo.kieu_sai, int)
+        assert isinstance(bo.danh_muc_chuan_hoa, int)
