@@ -93,3 +93,23 @@ def test_lam_sach_khong_ghi_tep(
     api.lam_sach(bang_lam_sach)
 
     assert list(noi_chay.iterdir()) == []
+
+def test_lam_sach_bang_rong(api, loi, bang_lam_sach):
+    """Bang rong phai bao BangRongError"""
+    with pytest.raises(loi.BangRongError):
+        api.lam_sach(bang_lam_sach.iloc[:0])
+
+
+def test_lam_sach_thieu_cot(api, loi, bang_lam_sach):
+    """Thieu cot nguon phai bao ThieuCotError"""
+    with pytest.raises(loi.ThieuCotError):
+        api.lam_sach(bang_lam_sach.drop(columns="nguon"))
+
+
+def test_lam_sach_cot_nam_toan_thieu(api, loi, bang_lam_sach):
+    """Cot nam toan thieu phai bao CotRongError"""
+    bang = bang_lam_sach.copy()
+    bang["nam"] = pd.NA
+
+    with pytest.raises(loi.CotRongError):
+        api.lam_sach(bang)
