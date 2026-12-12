@@ -67,11 +67,11 @@ class VeBieuDo:
         ten_tep = muc.get("ten_tep")
         if (
             not isinstance(ten_tep, list)
-            or len(ten_tep) != 4
+            or len(ten_tep) != 5
             or not all(isinstance(ten, str) for ten in ten_tep)
         ):
             raise CauHinhError("Can bon ten tep PNG.")
-        if len({ten.casefold() for ten in ten_tep}) != 4:
+        if len({ten.casefold() for ten in ten_tep}) != 5:
             raise CauHinhError("Ten tep hinh bi trung.")
 
         for ten in ten_tep:
@@ -191,54 +191,70 @@ class VeBieuDo:
             )
         return hinh
 
-    def ve_chi_y_te(self, bang: pd.DataFrame) -> Figure:
-        """Hinh 2: duong chi y te cong binh quan dau nguoi theo nam.
-        Co chi so gia (dieu_chinh_gia: true) thi ve chi_y_te_cong_thuc theo gia co dinh
-        nam goc; khong thi ve chi_y_te_cong_binh_quan_usd theo gia hien hanh.
-        Co so gia duoc ghi o dong thu hai cua tieu de.
+    def ve_chi_va_tuoi_tho(self, bang: pd.DataFrame) -> Figure:
+        """Hinh 2: chi y te cong so voi tuoi tho, moi diem la mot nam.
+
+        Truc x la chi y te cong binh quan dau nguoi (thang log), truc y la tuoi tho;
+        cac nam noi theo thu tu thoi gian, moi gioi tinh mot duong. Nam tuoi tho tang
+        cham du chi tang duoc ve bang vong tron rong de doi chieu voi hinh 3.
+        Co chi so gia thi dung chi_y_te_cong_thuc (gia co dinh), khong thi dung
+        chi_y_te_cong_binh_quan_usd (gia hien hanh).
         Tham so:
-            bang: bang tra ve tu PhanTichChiYTe.tinh_thay_doi.
+            bang: bang tra ve tu PhanTichChiYTe.danh_dau_nam_tang_it.
         Tra ve:
             Doi tuong Figure, chua luu ra tep.
+        Ngoai le:
+            BangRongError, ThieuCotError, CotRongError: khi bang rong, thieu cot
+                hoac cot so lieu toan gia tri thieu.
+            LoiDuAn: khi chi tieu khong duong, gioi tinh thieu hoac nam trung.
         """
         ts = self._phan_tich.tham_so
         dieu_chinh = ts.cot_chi_so_gia is not None
-        cot = (
-            "chi_y_te_cong_thuc"
-            if dieu_chinh else "chi_y_te_cong_binh_quan_usd"
-        )
-        self._kiem_tra_bang(bang, [ts.cot_nam, cot])
-        self._kiem_tra_so(bang[cot], cot)
+        cot_chi = "chi_y_te_cong_thuc" if dieu_chinh else "chi_y_te_cong_binh_quan_usd"
+        self._kiem_tra_bang(bang, [ts.cot_nam, ts.cot_gioi_tinh, "tuoi_tho", cot_chi,
+                                    "tang_cham_du_chi_tang"])
+        self._kiem_tra_so(bang["tuoi_tho"], "tuoi_tho")
+        self._kiem_tra_so(bang[cot_chi], cot_chi)
+        if bang[cot_chi].dropna().le(0).any():
+            raise LoiDuAn("Chi tieu phai duong de ve thang log.", cot=cot_chi)
 
-        if bang.groupby(ts.cot_nam)[cot].nunique(dropna=True).gt(1).any():
-            raise LoiDuAn(
-                "Chi tieu chung khong nhat quan theo nam.",
-                cot=[ts.cot_nam, cot],
-            )
-
-        theo_nam = bang.groupby(ts.cot_nam)[cot].first().reset_index()
-        chuoi = self._chuoi_nam(theo_nam, ts.cot_nam, cot)
-        co_so = (
-            f"Giá cố định năm {ts.nam_goc_gia}"
-            if dieu_chinh else "Giá hiện hành, chưa điều chỉnh lạm phát"
-        )
-
-        hinh = Figure(figsize=(8, 4.8), layout="constrained")
+        hinh = Figure(figsize=(8.5, 5.2), layout="constrained")
         truc = hinh.subplots()
-        truc.plot(
-            chuoi.index, chuoi.values,
-            marker="o", markersize=3,
-            label="Chi y tế công bình quân đầu người",
-        )
-        truc.set_ylim(bottom=0)
-        truc.set_title(
-            f"Chi y tế công, {self._khoang_nam(bang, ts.cot_nam)}\n{co_so}"
-        )
-        truc.set_xlabel("Năm")
-        truc.set_ylabel(ts.don_vi_chi)
-        truc.grid(alpha=0.3)
-        truc.legend()
+        for i, gioi in enumerate(self._cac_gioi(bang, ts.cot_gioi_tinh)):
+            nhom = (bang.loc[bang[ts.cot_gioi_tinh].eq(gioi)]
+                    .dropna(subset=[cot_chi, "tuoi_tho"]).sort_values(ts.cot_nam))
+            if nhom[ts.cot_nam].duplicated().any():
+                raise LoiDuAn("Nam trung trong cung gioi.", cot=ts.cot_nam)
+            mau = f"C{i}"  # cung chu ky mau mac dinh nhu h1: gioi xep theo ten
+            truc.plot(nhom[cot_chi], nhom["tuoi_tho"], color=mau, linewidth=2,
+                        marker="o", markersize=4, label=self._nhan_gioi(gioi), zorder=2)
+            cham = nhom.loc[nhom["tang_cham_du_chi_tang"].fillna(False).astype(bool)]
+            if not cham.empty:
+                truc.scatter(cham[cot_chi], cham["tuoi_tho"], s=110, facecolors="none",
+                                edgecolors="#191919", linewidths=1.5, zorder=3,
+                                label="Năm tuổi thọ tăng chậm dù chi tăng" if i == 0 else "_nolegend_")
+            for _, dong in nhom.iloc[[0, -1]].iterrows():
+                truc.annotate(str(int(dong[ts.cot_nam])), (dong[cot_chi], dong["tuoi_tho"]),
+                                xytext=(6, -12 if gioi == "nam" else 6),
+                                textcoords="offset points", fontsize=8, color="#666666")
+
+        truc.set_xscale("log")
+        moc = [m for m in (5, 10, 20, 40, 80, 160, 320, 640)
+                if bang[cot_chi].min() * 0.8 <= m <= bang[cot_chi].max() * 1.25]
+        truc.set_xticks(moc, [str(m) for m in moc])
+        truc.minorticks_off()
+        co_so = (f"giá cố định năm {ts.nam_goc_gia}" if dieu_chinh
+                    else "giá hiện hành, chưa điều chỉnh lạm phát")
+        truc.set_xlabel(f"Chi y tế công ({ts.don_vi_chi}; {co_so}; thang log)")
+        truc.set_ylabel("Tuổi thọ lúc sinh (năm)")
+        truc.grid(alpha=0.25, which="both")
+        truc.legend(fontsize=8, loc="upper left")
+        truc.set_title("Chi y tế công tăng khoảng 10 lần, tuổi thọ chỉ tăng khoảng 2 năm"
+                        if not dieu_chinh else "Chi y tế công và tuổi thọ theo năm")
+        if not np.isclose(truc.get_ylim()[0], 0):
+            hinh.supxlabel("Lưu ý: trục tung không bắt đầu từ 0.", fontsize=8)
         return hinh
+    
 
     def ve_nam_tang_cham(self, bang: pd.DataFrame) -> Figure:
         """Hinh 3: thay doi tuoi tho moi nam, danh dau nam tang cham du chi tang.
@@ -416,12 +432,104 @@ class VeBieuDo:
         hinh.subplots_adjust(bottom=0.25, top=0.84, wspace=0.15)
         return hinh
 
+    def ve_tuoi_tho_va_daly(self, bang: pd.DataFrame) -> Figure:
+        """Hinh 5 (moi): thay doi tuoi tho so voi thay doi DALY, moi diem la mot nam.
+
+        Moi gioi tinh mot khung. Duong doc net dut la nguong tuoi tho tang it, duong
+        ngang net dut la nguong DALY giam it (= - nguong_daly_giam_it). Goc tren ben
+        trai la vung "tuoi tho tang cham va DALY giam cham". Diem mau la nam tuoi tho
+        tang cham du chi tang (dau X neu co them DALY giam cham), diem xam la cac nam
+        con lai; goc khung ghi he so tuong quan r.
+        Tham so:
+            bang: bang tra ve tu PhanTichChiYTe.danh_dau_nam_tang_it.
+        Tra ve:
+            Doi tuong Figure, chua luu ra tep.
+        Ngoai le:
+            BangRongError, ThieuCotError, CotRongError: khi bang rong, thieu cot
+                hoac cot thay doi toan gia tri thieu.
+            LoiDuAn: khi cot danh dau khong phai boolean hoac nguong khong nhat quan.
+        """
+        ts = self._phan_tich.tham_so
+        can = [ts.cot_nam, ts.cot_gioi_tinh, "thay_doi_tuoi_tho", "thay_doi_daly_chuan_hoa",
+                "nguong_tuoi_tho_tang_it", "nguong_daly_giam_it",
+                "tang_cham_du_chi_tang", "co_dong_thoi"]
+        self._kiem_tra_bang(bang, can)
+        for cot in ("thay_doi_tuoi_tho", "thay_doi_daly_chuan_hoa"):
+            self._kiem_tra_so(bang[cot], cot)
+        for cot in ("tang_cham_du_chi_tang", "co_dong_thoi"):
+            if not pd.api.types.is_bool_dtype(bang[cot]):
+                raise LoiDuAn("Cot danh dau phai la boolean.", cot=cot)
+
+        cac_gioi = self._cac_gioi(bang, ts.cot_gioi_tinh)
+        hinh = Figure(figsize=(6 * len(cac_gioi), 5.2), layout="constrained")
+        cac_truc = hinh.subplots(1, len(cac_gioi), squeeze=False)[0]
+        for i, (truc, gioi) in enumerate(zip(cac_truc, cac_gioi)):
+            nhom = bang.loc[bang[ts.cot_gioi_tinh].eq(gioi)].dropna(
+                subset=["thay_doi_tuoi_tho", "thay_doi_daly_chuan_hoa"])
+            mau = f"C{i}"  # cung chu ky mau mac dinh nhu h1: gioi xep theo ten
+            cham = nhom["tang_cham_du_chi_tang"]
+            dong_thoi = nhom["co_dong_thoi"]
+            khac = nhom.loc[~cham]
+            truc.scatter(khac["thay_doi_tuoi_tho"], khac["thay_doi_daly_chuan_hoa"],
+                            s=36, color="#b5b5b5", edgecolors="white", linewidths=1,
+                            label="Các năm còn lại", zorder=2)
+            for mat_na, ky_hieu, nhan in ((cham & ~dong_thoi, "o", "Tăng chậm dù chi tăng"),
+                                            (cham & dong_thoi, "X", "... và DALY giảm chậm")):
+                diem = nhom.loc[mat_na]
+                if diem.empty:
+                    continue
+                truc.scatter(diem["thay_doi_tuoi_tho"], diem["thay_doi_daly_chuan_hoa"],
+                                s=80, marker=ky_hieu, color=mau, edgecolors="white",
+                                linewidths=1, label=nhan, zorder=3)
+                # Gop nhan cac nam trung vi tri de chu khong de len nhau
+                nhom_nhan = diem.groupby([diem["thay_doi_tuoi_tho"].round(2),
+                                            diem["thay_doi_daly_chuan_hoa"].round(-1)])
+                for (x, y), cung_cho in nhom_nhan:
+                    nhan_nam = ", ".join(str(int(n)) for n in sorted(cung_cho[ts.cot_nam]))
+                    truc.annotate(nhan_nam, (x, y), xytext=(6, 4),
+                                    textcoords="offset points", fontsize=8)
+            cac_nguong = {}
+            for cot, ham, dau in (("nguong_tuoi_tho_tang_it", truc.axvline, 1),
+                                    ("nguong_daly_giam_it", truc.axhline, -1)):
+                nguong = nhom[cot].dropna().unique()
+                if len(nguong) > 1:
+                    raise LoiDuAn("Nguong khong nhat quan trong cung gioi.", cot=cot)
+                if len(nguong) == 1:
+                    cac_nguong[cot] = dau * float(nguong[0])
+                    ham(cac_nguong[cot], color="#666666", linestyle="--", linewidth=1)
+            truc.axhline(0, color="#191919", linewidth=0.6)
+            if len(cac_nguong) == 2:
+                # To nhat vung "tuoi tho tang cham va DALY giam cham" (goc tren ben trai)
+                x0, x1 = truc.get_xlim()
+                y0, y1 = truc.get_ylim()
+                truc.fill_between([x0, cac_nguong["nguong_tuoi_tho_tang_it"]],
+                                    cac_nguong["nguong_daly_giam_it"], y1, color="#efefef",
+                                    zorder=0, label="Vùng tuổi thọ tăng chậm và DALY giảm chậm")
+                truc.set_xlim(x0, x1)
+                truc.set_ylim(y0, y1)
+            if len(nhom) >= 2 and nhom["thay_doi_tuoi_tho"].nunique() > 1:
+                r = nhom["thay_doi_tuoi_tho"].corr(nhom["thay_doi_daly_chuan_hoa"])
+                truc.text(0.98, 0.03, f"r = {r:.2f}".replace(".", ","), ha="right",
+                            transform=truc.transAxes, fontsize=9)
+            truc.set_title(self._nhan_gioi(gioi))
+            truc.set_xlabel("Thay đổi tuổi thọ so với năm trước (năm)")
+            truc.set_ylabel(f"Thay đổi {ts.don_vi_daly} (âm = giảm)")
+            truc.grid(alpha=0.25)
+        chu_giai = {}
+        for truc in cac_truc:
+            for tay, nhan in zip(*truc.get_legend_handles_labels()):
+                chu_giai.setdefault(nhan, tay)
+        hinh.legend(list(chu_giai.values()), list(chu_giai.keys()),
+                    loc="outside lower center", ncol=len(chu_giai), fontsize=8)
+        hinh.suptitle("Năm tuổi thọ tăng chậm có đi kèm DALY giảm chậm không?")
+        return hinh
+
     def ve_tat_ca(self, thu_muc_ra: str | Path) -> list[Path]:
-        """Ve bon hinh va luu thanh tep png trong thu muc dich.
+        """Ve nam hinh va luu thanh tep png trong thu muc dich.
         Tham so:
             thu_muc_ra: thu muc se chua cac tep png; tao moi neu chua co.
         Tra ve:
-            Danh sach duong dan bon tep da luu, theo thu tu hinh 1 den hinh 4.
+            Danh sach duong dan bon tep da luu, theo thu tu hinh 1 den hinh 5.
         """
         thu_muc = Path(thu_muc_ra).resolve()
         try:
@@ -438,9 +546,10 @@ class VeBieuDo:
         )
         cac_buoc = (
             (self.ve_tuoi_tho, thay),
-            (self.ve_chi_y_te, thay),
+            (self.ve_chi_va_tuoi_tho, danh_dau),
             (self.ve_nam_tang_cham, danh_dau),
             (self.ve_dong_gop, dong_gop),
+            (self.ve_tuoi_tho_va_daly, danh_dau),
         )
 
         cac_tep = []
