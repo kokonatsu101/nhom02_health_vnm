@@ -348,41 +348,73 @@ class PhanTichChiYTe:
     def _kiem_tra(self, df: pd.DataFrame) -> None:
         """Kiem tra tinh hop le cua du lieu dau vao"""
         ts = self._tham_so
-        can_co = [ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh,
-                  ts.cot_tuoi_tho, ts.cot_chi_cong, ts.cot_daly]
-        if ts.cot_chi_so_gia:
-            can_co.append(ts.cot_chi_so_gia)
-        thieu = [c for c in can_co if c not in df.columns]
-        if thieu:
-            raise ThieuCotError(thieu)
         if df.empty:
             raise BangRongError()
-        for cot in ts.cot_so_lieu:
+        if df.columns.duplicated().any():
+            raise LoiDuAn("Bang phan tich co ten cot trung.")
+
+        khoa = [ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh]
+        cot_so = [ts.cot_nam] + ts.cot_so_lieu
+        if ts.cot_chi_so_gia:
+            cot_so.append(ts.cot_chi_so_gia)
+
+        _yeu_cau_cot(df, list(dict.fromkeys(khoa + cot_so)))
+
+        if df[khoa].isna().any().any() or df.duplicated(khoa).any():
+            raise LoiDuAn("Khoa phan tich thieu hoac trung.", cot=khoa)
+
+        for cot in cot_so:
+            if not pd.api.types.is_numeric_dtype(df[cot]):
+                raise LoiDuAn("Cot phan tich phai la so.", cot=cot)
             if df[cot].isna().all():
                 raise CotRongError(cot)
-        if not (df[ts.cot_nhom_benh] == ts.nhom_benh_tong).any():
-            raise LoiDuAn(f"Bang khong co dong nao cua nhom tong '{ts.nhom_benh_tong}'.")
+            if not np.isfinite(df[cot].dropna().to_numpy(dtype=float)).all():
+                raise LoiDuAn("Cot co gia tri vo han.", cot=cot)
+
+        for cot in ts.cot_so_lieu:
+            if df[cot].dropna().lt(0).any():
+                raise LoiDuAn("Chi so nghien cuu khong duoc am.", cot=cot)
+
+        if not df[ts.cot_nam].mod(1).eq(0).all():
+            raise LoiDuAn("Nam phai la so nguyen.", cot=ts.cot_nam)
+        if not df[ts.cot_nhom_benh].eq(ts.nhom_benh_tong).any():
+            raise LoiDuAn("Khong co nhom benh tong.")
+
+        if ts.cot_chi_so_gia and df[ts.cot_chi_so_gia].dropna().le(0).any():
+            raise LoiDuAn("Chi so gia phai duong.", cot=ts.cot_chi_so_gia)
+
+        cac_khoa = {
+            ts.cot_tuoi_tho: [ts.cot_nam, ts.cot_gioi_tinh],
+            ts.cot_chi_cong: [ts.cot_nam],
+        }
+        if ts.cot_chi_so_gia:
+            cac_khoa[ts.cot_chi_so_gia] = [ts.cot_nam]
+
+        for cot, theo in cac_khoa.items():
+            if df.groupby(theo)[cot].nunique(dropna=True).gt(1).any():
+                raise LoiDuAn("Chi so chung khong nhat quan.", cot=theo + [cot])
 
     def _gan_giai_doan(self, nam: pd.Series) -> pd.Series:
         """Gan nhan giai doan ``dau-cuoi`` theo cac moc trong cau hinh; ngoai moc la NaN."""
         nhan = pd.Series(np.nan, index=nam.index, dtype="object")
         for dau, cuoi in self._tham_so.cac_giai_doan:
-            nhan[(nam >= dau) & (nam <= cuoi)] = f"{dau}-{cuoi}"
+            nhan.loc[nam.between(dau, cuoi)] = f"{dau}-{cuoi}"
         return nhan
     
     def _thay_doi_lien_nam(self, chuoi: pd.DataFrame, cot: str) -> pd.Series:
         """Nam sau tru nam truoc theo gioi tinh; NaN neu hai nam khong lien tiep"""
         ts = self._tham_so
         nhom = chuoi.groupby(ts.cot_gioi_tinh)
-        return nhom[cot].diff().where(nhom[ts.cot_nam].diff() == 1)
+        return nhom[cot].diff().where(nhom[ts.cot_nam].diff().eq(1))
 
     def _daly_tat_ca(self, df: pd.DataFrame) -> pd.Series:
         """DALY tat ca nguyen nhan theo (nam, gioi_tinh): 
                 dung dong nhom neu co, neu khong thi cong 3 nhom"""
         ts = self._tham_so
-        tong = df[df[ts.cot_nhom_benh] == ts.nhom_benh_tong]
-        daly = tong.groupby([ts.cot_nam, ts.cot_gioi_tinh])[ts.cot_daly].mean()
-        return daly.rename("daly_tat_ca")
+        tong = df.loc[df[ts.cot_nhom_benh].eq(ts.nhom_benh_tong)]
+        return tong.set_index(
+            [ts.cot_nam, ts.cot_gioi_tinh]
+        )[ts.cot_daly].rename("daly_chuan_hoa_tuoi_tat_ca")
 
     def tinh_thay_doi(self) -> pd.DataFrame:
         """Tinh chuoi theo nam va thay doi lien nam cua tuoi tho, chi y te cong thuc, DALY.
@@ -397,34 +429,66 @@ class PhanTichChiYTe:
             LoiDuAn: khi khong tim thay chi so gia cua nam goc.
         """
         ts = self._tham_so
-        df = self._df[self._df[ts.cot_gioi_tinh].isin(ts.gioi_tinh)
-                      & ~self._df[ts.cot_nam].isin(ts.nam_loai_tru)]
+        df = self._df.loc[
+            self._df[ts.cot_gioi_tinh].isin(ts.gioi_tinh)
+            & ~self._df[ts.cot_nam].isin(ts.nam_loai_tru)
+        ].copy()
+        if df.empty:
+            raise BangRongError()
+
         khoa = [ts.cot_nam, ts.cot_gioi_tinh]
         cot_chung = [ts.cot_tuoi_tho, ts.cot_chi_cong]
         if ts.cot_chi_so_gia:
             cot_chung.append(ts.cot_chi_so_gia)
-        chuoi = df.groupby(khoa)[cot_chung].mean().join(self._daly_tat_ca(df)).reset_index()
+
+        chuoi = df.groupby(khoa)[cot_chung].first()
+        chuoi = chuoi.join(self._daly_tat_ca(df)).reset_index()
+        chuoi = chuoi.rename(columns={
+            ts.cot_tuoi_tho: "tuoi_tho",
+            ts.cot_chi_cong: "chi_y_te_cong_binh_quan_usd",
+        }).sort_values(
+            [ts.cot_gioi_tinh, ts.cot_nam]
+        ).reset_index(drop=True)
+
+        chuoi["chi_y_te_cong_thuc"] = np.nan
         if ts.cot_chi_so_gia:
-            goc = chuoi.loc[chuoi[ts.cot_nam] == ts.nam_goc_gia, ts.cot_chi_so_gia].mean()
-            if pd.isna(goc):
-                raise LoiDuAn(f"Khong co chi so gia cua nam goc {ts.nam_goc_gia}")
-            chuoi["chi_y_te_cong_thuc"] = chuoi[ts.cot_chi_cong] / chuoi[ts.cot_chi_so_gia] * goc
-        else:
-            chuoi["chi_y_te_cong_thuc"] = chuoi[ts.cot_chi_cong]
-        chuoi = chuoi.rename(columns={ts.cot_tuoi_tho: "tuoi_tho",
-                                      "daly_tat_ca": "daly_chuan_hoa_tuoi_tat_ca"})
-        chuoi = chuoi.sort_values([ts.cot_gioi_tinh, ts.cot_nam]).reset_index(drop=True)
-        chuoi["thay_doi_tuoi_tho"] = self._thay_doi_lien_nam(chuoi, "tuoi_tho")
-        chuoi["thay_doi_chi_y_te_cong_thuc"] = self._thay_doi_lien_nam(chuoi, "chi_y_te_cong_thuc")
-        chi_nam_truoc = chuoi.groupby(ts.cot_gioi_tinh)["chi_y_te_cong_thuc"].shift(1)
-        chuoi["ty_le_thay_doi_chi_y_te_cong_thuc"] = (
-            chuoi["thay_doi_chi_y_te_cong_thuc"] / chi_nam_truoc)
+            goc = chuoi.loc[
+                chuoi[ts.cot_nam].eq(ts.nam_goc_gia),
+                ts.cot_chi_so_gia,
+            ].dropna()
+            if goc.empty:
+                raise LoiDuAn(
+                    f"Khong co chi so gia nam goc {ts.nam_goc_gia}."
+                )
+            chuoi["chi_y_te_cong_thuc"] = (
+                chuoi["chi_y_te_cong_binh_quan_usd"]
+                / chuoi[ts.cot_chi_so_gia]
+                * float(goc.iloc[0])
+            )
+
+        cot_chi = (
+            "chi_y_te_cong_thuc"
+            if ts.cot_chi_so_gia
+            else "chi_y_te_cong_binh_quan_usd"
+        )
+        chuoi["chi_y_te_cong_phan_tich"] = chuoi[cot_chi]
+        chuoi["chi_y_te_da_quy_ve_gia_co_dinh"] = bool(ts.cot_chi_so_gia)
+
+        chuoi["thay_doi_tuoi_tho"] = self._thay_doi_lien_nam(
+            chuoi, "tuoi_tho"
+        )
         chuoi["thay_doi_daly_chuan_hoa"] = self._thay_doi_lien_nam(
-            chuoi, "daly_chuan_hoa_tuoi_tat_ca")
-        return chuoi[[ts.cot_nam, ts.cot_gioi_tinh, "tuoi_tho", "chi_y_te_cong_thuc",
-                      "daly_chuan_hoa_tuoi_tat_ca", "thay_doi_tuoi_tho",
-                      "thay_doi_chi_y_te_cong_thuc", "ty_le_thay_doi_chi_y_te_cong_thuc",
-                      "thay_doi_daly_chuan_hoa"]]
+            chuoi, "daly_chuan_hoa_tuoi_tat_ca"
+        )
+
+        for cot in ("chi_y_te_cong_thuc", "chi_y_te_cong_phan_tich"):
+            thay = self._thay_doi_lien_nam(chuoi, cot)
+            truoc = chuoi.groupby(ts.cot_gioi_tinh)[cot].shift(1)
+            chuoi[f"thay_doi_{cot}"] = thay
+            chuoi[f"ty_le_thay_doi_{cot}"] = (
+                thay / truoc.where(truoc.abs() > ts.sai_so_mau_so)
+            )
+        return chuoi
 
     def danh_dau_nam_tang_it(self, thay_doi: pd.DataFrame) -> pd.DataFrame:
         """Danh dau nam tuoi tho tang it, DALY giam it va nam xay ra dong thoi ca hai.
@@ -449,24 +513,48 @@ class PhanTichChiYTe:
             ThieuCotError: khi bang khong co cot thay doi can thiet.
         """        
         ts = self._tham_so
-        can = [ts.cot_gioi_tinh, ts.cot_nam, "thay_doi_tuoi_tho", "thay_doi_daly_chuan_hoa", "thay_doi_chi_y_te_cong_thuc"]
-        thieu = [c for c in can if c not in thay_doi.columns]
-        if thieu:
-            raise ThieuCotError(thieu)
-        kq = thay_doi.copy()
-        muc_giam = -kq["thay_doi_daly_chuan_hoa"]
-        theo_gioi = kq.groupby(ts.cot_gioi_tinh)
-        kq["nguong_tuoi_tho_tang_it"] = theo_gioi["thay_doi_tuoi_tho"].transform(
-            lambda s: s.quantile(ts.phan_vi_tang_it))
-        kq["nguong_daly_giam_it"] = muc_giam.groupby(kq[ts.cot_gioi_tinh]).transform(
-            lambda s: s.quantile(ts.phan_vi_giam_it))
-        kq["tuoi_tho_tang_it"] = kq["thay_doi_tuoi_tho"] <= kq["nguong_tuoi_tho_tang_it"]
-        kq["daly_giam_it"] = muc_giam <= kq["nguong_daly_giam_it"]
-        kq["chi_tang"] = kq["thay_doi_chi_y_te_cong_thuc"] > 0
-        kq["tang_cham_du_chi_tang"] = kq["tuoi_tho_tang_it"] & kq["chi_tang"]
-        kq["co_dong_thoi"] = kq["tang_cham_du_chi_tang"] & kq["daly_giam_it"]
-        kq["giai_doan"] = self._gan_giai_doan(kq[ts.cot_nam])
-        return kq
+        cot_chi = "thay_doi_chi_y_te_cong_phan_tich"
+
+        _yeu_cau_cot(thay_doi, [
+            ts.cot_nam,
+            ts.cot_gioi_tinh,
+            cot_chi,
+            "thay_doi_tuoi_tho",
+            "thay_doi_daly_chuan_hoa",
+        ])
+
+        ket = thay_doi.copy()
+        muc_giam = -ket["thay_doi_daly_chuan_hoa"]
+
+        ket["nguong_tuoi_tho_tang_it"] = (
+            ket.groupby(ts.cot_gioi_tinh)["thay_doi_tuoi_tho"]
+            .transform(lambda s: s.quantile(ts.phan_vi_nguong))
+        )
+
+        q_daly = (
+            float(ts.cau_hinh.tham_so("phan_vi_giam_it"))
+            if ts.cau_hinh is not None else ts.phan_vi_nguong
+        )
+        ket["nguong_daly_giam_it"] = (
+            muc_giam.groupby(ket[ts.cot_gioi_tinh])
+            .transform(lambda s: s.quantile(q_daly))
+        )
+
+        ket["tuoi_tho_tang_it"] = (
+            ket["thay_doi_tuoi_tho"] <= ket["nguong_tuoi_tho_tang_it"]
+        )
+        ket["daly_giam_it"] = (
+            (muc_giam <= ket["nguong_daly_giam_it"]) | (muc_giam < 0)
+        )
+        ket["chi_tang"] = ket[cot_chi] > 0
+        ket["tang_cham_du_chi_tang"] = (
+            ket["tuoi_tho_tang_it"] & ket["chi_tang"]
+        )
+        ket["co_dong_thoi"] = (
+            ket["tang_cham_du_chi_tang"] & ket["daly_giam_it"]
+        )
+        ket["giai_doan"] = self._gan_giai_doan(ket[ts.cot_nam])
+        return ket
 
     def so_sanh_ganh_nang(self, bang_da_danh_dau: pd.DataFrame) -> pd.DataFrame:
         """Trong cac nam tuoi tho tang cham du chi tang, DALY co giam cham khong (cau hoi P4).
