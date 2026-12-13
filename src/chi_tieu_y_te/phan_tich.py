@@ -214,6 +214,7 @@ class ThamSoPhanTich:
     don_vi_daly: str
     dpi_hinh: int
     cau_hinh: CauHinh | None = None
+    phan_vi_giam_it: float | None = None
 
     @classmethod
     def tu_cau_hinh(cls, ch: CauHinh) -> ThamSoPhanTich:
@@ -252,8 +253,18 @@ class ThamSoPhanTich:
             don_vi_daly=ch.nhan_bieu_do("don_vi_daly"),
             dpi_hinh=ch.dpi,
             cau_hinh=ch,
+            phan_vi_giam_it=float(ch.tham_so("phan_vi_giam_it")),
         )
 
+    @property
+    def phan_vi_daly(self) -> float:
+        """Phan vi nguong muc giam DALY; None thi dung phan_vi_nguong"""
+        return (
+            self.phan_vi_giam_it
+            if self.phan_vi_giam_it is not None
+            else self.phan_vi_nguong
+        )
+    
     @property
     def cot_so_lieu(self) -> list[str]:
         """Danh sach cot so lieu dung de tong hop mo ta"""
@@ -330,7 +341,8 @@ class PhanTichChiYTe:
         """Tom tat so dong, gioi tinh phan tich va phan vi nguong"""
         ts = self._tham_so
         return (f"PhanTichChiYTe(so_dong={len(self._df)}, gioi_tinh={list(ts.gioi_tinh)}, "
-                f"phan_vi={ts.phan_vi_nguong})")
+                f"phan_vi_tang_it={ts.phan_vi_nguong}, "
+                f"phan_vi_giam_it={ts.phan_vi_daly})")
 
     def __len__(self) -> int:
         """So dong bang du lieu dang phan tich"""
@@ -564,10 +576,7 @@ class PhanTichChiYTe:
             .transform(lambda s: s.quantile(ts.phan_vi_nguong))
         )
 
-        q_daly = (
-            float(ts.cau_hinh.tham_so("phan_vi_giam_it"))
-            if ts.cau_hinh is not None else ts.phan_vi_nguong
-        )
+        q_daly = ts.phan_vi_daly
         ket["nguong_daly_giam_it"] = (
             muc_giam.groupby(ket[ts.cot_gioi_tinh])
             .transform(lambda s: s.quantile(q_daly))
@@ -955,6 +964,7 @@ class PhanTichChiYTe:
                 "gia_co_dinh" if ts.cot_chi_so_gia else "gia_hien_hanh"
             ),
             "phan_vi_nguong": ts.phan_vi_nguong,
+            "phan_vi_giam_it": ts.phan_vi_daly,
         }
 
         for _, dong in self.tong_quan_ca_giai_doan(thay).iterrows():
@@ -992,32 +1002,45 @@ class PhanTichChiYTe:
             ):
                 ket[self._khoa(ten, gioi)] = self._lam_tron(dong[ten])
 
-        dong_gop = self.dong_gop_nhom_benh(bang, [])
+        # Dong gop theo hai cach:
+        # - ca giai doan: moi cap nam lien tiep tu du lieu (de so sanh);
+        # - nam_tang_cham: chi cac nam tuoi tho tang cham du chi tang,
+        #   dung "su thay doi do" trong cau hoi nghien cuu.
+        bang_tang_cham = bang.copy()
+        bang_tang_cham["nhom_nam"] = bang_tang_cham["tang_cham_du_chi_tang"].map(
+            {True: "tang_cham"}
+        )
+        cac_cach = (
+            ("ca_giai_doan", self.dong_gop_nhom_benh(bang, [])),
+            ("nam_tang_cham",
+             self.dong_gop_nhom_benh(bang_tang_cham, ["nhom_nam"])),
+        )
 
-        for _, dong in dong_gop.iterrows():
-            ten = self._khoa(
-                "dong_gop_ca_giai_doan",
-                dong[ts.cot_gioi_tinh],
-                dong[ts.cot_nhom_benh],
-            )
-            ket[ten] = self._lam_tron(dong["ty_le_dong_gop_nhom_benh"])
-
-        for gioi, nhom in dong_gop.groupby(ts.cot_gioi_tinh):
-            ket[self._khoa("so_nam_du_du_lieu_dong_gop", gioi)] = int(
-                nhom["so_nam"].max()
-            )
-
-            hop_le = nhom.dropna(
-                subset=["ty_le_dong_gop_nhom_benh"]
-            )
-            ten = self._khoa("nhom_benh_dong_gop_lon_nhat", gioi)
-
-            ket[ten] = (
-                hop_le.loc[
-                    hop_le["ty_le_dong_gop_nhom_benh"].idxmax(),
-                    ts.cot_nhom_benh,
-                ] if not hop_le.empty else None
-            )
+        for cach, dong_gop in cac_cach:
+            for _, dong in dong_gop.iterrows():
+                ten = self._khoa(
+                    "dong_gop", cach,
+                    dong[ts.cot_gioi_tinh],
+                    dong[ts.cot_nhom_benh],
+                )
+                ket[ten] = self._lam_tron(dong["ty_le_dong_gop_nhom_benh"])        
+            
+            # Khoa cua cach ca giai doan giu ten cu de tuong thich.
+            hau_to = () if cach == "ca_giai_doan" else (cach,)
+            for gioi in ts.gioi_tinh:
+                nhom = dong_gop.loc[dong_gop[ts.cot_gioi_tinh].eq(gioi)]
+                if nhom.empty and cach == "ca_giai_doan":
+                    continue
+                ket[self._khoa("so_nam_du_du_lieu_dong_gop", *hau_to, gioi)] = (
+                    int(nhom["so_nam"].max()) if not nhom.empty else 0
+                )
+                hop_le = nhom.dropna(subset=["ty_le_dong_gop_nhom_benh"])
+                ket[self._khoa("nhom_benh_dong_gop_lon_nhat", *hau_to, gioi)] = (
+                    hop_le.loc[
+                        hop_le["ty_le_dong_gop_nhom_benh"].idxmax(),
+                        ts.cot_nhom_benh,
+                    ] if not hop_le.empty else None
+                )
 
         return ket 
     
@@ -1042,4 +1065,4 @@ def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     Ngoai le:
         LoiDuAn: khi du lieu hoac cau hinh khong hop le
     """
-    return PhanTichChiYTe.tu_tep_cau_hinh(df).tra_loi() 
+    return PhanTichChiYTe.tu_tep_cau_hinh(df).tra_loi()
