@@ -1,0 +1,6 @@
+nguon,nam,gioi_tinh,nhom_tuoi,nhom_benh,loai_chi_so,gia_tri_gbd,ma_chi_so_who,loai_chieu,ma_chieu,gia_tri_so_who,gia_tri_chuoi_who
+gbd,1990,Male,<5 years,All causes,Number,100,,,,,
+gbd,2000,Male,Age-standardized,All causes,Rate,30 000,,,,,
+who,2000,,,,,,WHOSIS_000001,SEX,SEX_MLE,,68.2 [67-69]
+who,1995,,,,,,CHI_SO_KHAC,,,,Yes
+gbd,1990,Male,<5 years,All causes,Number,100,,,,,
