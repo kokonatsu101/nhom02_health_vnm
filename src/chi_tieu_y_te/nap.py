@@ -177,7 +177,11 @@ class NapDuLieuBase(ABC):
             "[nap %s] tep=%s; vao=%d; ra=%d; loai=0; "
             "giu day du cot va pham vi du lieu",
             self.TEN_NGUON,
+<<<<<<< Updated upstream
             self.duong_dan,
+=======
+            self._ch.duong_dan_tuong_doi(self.duong_dan),
+>>>>>>> Stashed changes
             len(bang),
             len(ket),
         )
@@ -185,7 +189,15 @@ class NapDuLieuBase(ABC):
 
     @abstractmethod
     def nap(self) -> pd.DataFrame:
+<<<<<<< Updated upstream
         """Doc nguon va tra ve bang co cot nguon, khong ghi tep."""
+=======
+        """Doc nguon va tra ve bang co cot nguon, khong ghi tep.
+
+        Tra ve:
+            Toan bo ban ghi cua nguon, them cot nguon.
+        """
+>>>>>>> Stashed changes
 
     def __repr__(self) -> str:
         """Bieu dien ngan gon bo nap."""
@@ -330,6 +342,12 @@ class GhepNguon:
             Nguon ngoai raw, vi du chi so gia trong external,
             van dung duong dan khai bao trong cau hinh.
 
+<<<<<<< Updated upstream
+=======
+        Tra ve:
+            Doi tuong GhepNguon chua mot bo nap cho moi nguon co tep.
+
+>>>>>>> Stashed changes
         Ngoai le:
             CauHinhError: khi nguon hoac loai tep chua duoc ho tro.
             NguonDuLieuError: khi thu muc raw hoac nguon bat buoc
@@ -382,7 +400,11 @@ class GhepNguon:
                 NHAT_KY.warning(
                     "[nap] bo qua nguon tuy chon %s vi khong co tep: %s",
                     ten,
+<<<<<<< Updated upstream
                     tep,
+=======
+                    ch.duong_dan_tuong_doi(tep),
+>>>>>>> Stashed changes
                 )
                 continue
 
@@ -392,6 +414,64 @@ class GhepNguon:
 
         return cls(cac_bo_nap)
 
+<<<<<<< Updated upstream
+=======
+    @classmethod
+    def tu_tep(
+        cls,
+        duong_dan: str | Path,
+        cau_hinh: CauHinh | None = None,
+    ) -> GhepNguon:
+        """Tao bo nap cho mot tep CSV, nhan dien nguon theo ten cot.
+
+        Nguon duoc chon la nguon dau tien co du cac cot goc trong
+        doi_ten_cot.<nguon> (hoac du cot.<nguon> neu anh xa rong).
+
+        Tham so:
+            duong_dan: tep CSV. Duong dan tuong doi tinh tu
+                thu_muc_goc cua cau hinh.
+            cau_hinh: None thi dung CauHinh.mac_dinh().
+
+        Tra ve:
+            Doi tuong GhepNguon chua dung mot bo nap.
+
+        Ngoai le:
+            NguonDuLieuError: khi khong doc duoc tieu de cua tep
+                hoac ten cot khong khop nguon nao.
+        """
+        ch = cau_hinh if cau_hinh is not None else CauHinh.mac_dinh()
+
+        tep = Path(duong_dan)
+        if not tep.is_absolute():
+            tep = ch.thu_muc_goc / tep
+        tep = tep.resolve()
+
+        try:
+            tieu_de = set(
+                pd.read_csv(tep, nrows=0, encoding="utf-8-sig").columns
+            )
+        except pd.errors.EmptyDataError as loi:
+            raise BangRongError(tep=tep) from loi
+        except (OSError, UnicodeError, pd.errors.ParserError) as loi:
+            raise NguonDuLieuError(
+                f"Khong doc duoc tieu de CSV: {loi}",
+                tep=tep,
+            ) from loi
+
+        for ten in ch.cac_nguon:
+            lop_nap = cls.CAC_BO_NAP.get(ten)
+            if lop_nap is None:
+                continue
+            cot_goc = set(ch.doi_ten_cot(ten)) or set(ch.cot_bat_buoc(ten))
+            if cot_goc and cot_goc <= tieu_de:
+                return cls([lop_nap(tep, ch)])
+
+        raise NguonDuLieuError(
+            "Ten cot cua tep khong khop nguon nao trong cau hinh.",
+            tep=tep,
+        )
+
+>>>>>>> Stashed changes
     def ghep(self) -> pd.DataFrame:
         """Nap cac nguon va noi ban ghi, khong ghep theo khoa nghien cuu.
 
@@ -466,8 +546,13 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     """Nap day du cac nguon va tra ve bang ban ghi co cot nguon.
 
     Tham so:
+<<<<<<< Updated upstream
         duong_dan: thu muc raw; ten tep va cac nguon bo sung
             lay tu cau hinh hien hanh.
+=======
+        duong_dan: thu muc raw (nap moi nguon khai bao trong cau hinh)
+            hoac mot tep CSV (nguon nhan dien theo ten cot).
+>>>>>>> Stashed changes
 
     Tra ve:
         DataFrame noi cac ban ghi GBD, WHO va chi so gia neu co.
@@ -481,4 +566,9 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
         CotRongError: khi cot bat buoc toan gia tri thieu.
         LoiDuAn: khi cau truc bang khong hop le.
     """
+<<<<<<< Updated upstream
+=======
+    if Path(duong_dan).suffix.lower() == ".csv":
+        return GhepNguon.tu_tep(duong_dan).ghep()
+>>>>>>> Stashed changes
     return GhepNguon.tu_thu_muc(duong_dan).ghep()

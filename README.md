@@ -1,5 +1,8 @@
 # Chi y tế công, tuổi thọ và gánh nặng bệnh tật tại Việt Nam, 2000–2023
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 Đồ án cuối kỳ học phần **MTH10605 — Python cho Khoa học Dữ liệu**.
 
 **Nhóm:** 02  
@@ -9,12 +12,18 @@
 - Từ điển dữ liệu: [tai_lieu/tu_dien_du_lieu.md](tai_lieu/tu_dien_du_lieu.md).
 - Khảo sát ban đầu: [notebooks/1.0-khao-sat-ban-dau.ipynb](notebooks/1.0-khao-sat-ban-dau.ipynb).
 
+<<<<<<< Updated upstream
 Chương trình tổ chức bằng lớp, thực hiện nạp dữ liệu, làm sạch,
 chuẩn bị bảng nghiên cứu, phân tích và xuất bảng, biểu đồ, tệp tóm tắt.
 
 Các số liệu về quy mô và làm sạch trong tài liệu này là mốc kết quả
 nhóm đã ghi nhận. Khi thay đổi dữ liệu hoặc cấu hình, cần chạy lại
 và cập nhật tài liệu theo cùng một phiên bản kết quả.
+=======
+Chương trình tổ chức bằng lớp, thực hiện nạp dữ liệu, làm sạch, chuẩn bị bảng nghiên cứu, phân tích và xuất bảng, biểu đồ, tệp tóm tắt.
+
+Các số liệu về quy mô và làm sạch trong tài liệu này là mốc kết quả nhóm đã ghi nhận. Khi thay đổi dữ liệu hoặc cấu hình, cần chạy lại và cập nhật tài liệu theo cùng một phiên bản kết quả.
+>>>>>>> Stashed changes
 
 ## Cau hoi phan tich
 
@@ -55,8 +64,12 @@ DALY tăng cũng được xếp vào nhóm DALY cải thiện chậm.
 Các quy ước này phục vụ mô tả dữ liệu, không phải ngưỡng đánh giá y khoa.
 
 Chỉ tính thay đổi giữa hai năm liên tiếp.
+<<<<<<< Updated upstream
 Với cách chọn phạm vi hiện tại, năm 2000 không sử dụng năm 1999 làm năm nền,
 nên thay đổi của năm đầu được để thiếu, không điền bằng 0.
+=======
+Với cách chọn phạm vi hiện tại, năm 2000 không sử dụng năm 1999 làm năm nền, nên thay đổi của năm đầu được để thiếu, không điền bằng 0.
+>>>>>>> Stashed changes
 
 ## Nguon du lieu
 
@@ -83,7 +96,10 @@ Bảng nghiên cứu có thể chứa `chung` để tổng hợp, trong khi
 phân tích thay đổi và hình theo giới sử dụng `nam`, `nu`
 theo cấu hình.
 
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 ### Bảo quản dữ liệu
 
 - Không sửa CSV nguồn bằng tay.
@@ -99,6 +115,12 @@ theo cấu hình.
 ### 1. Chuẩn bị dữ liệu
 
 Mở PowerShell tại thư mục gốc dự án.
+<<<<<<< Updated upstream
+=======
+**Cách nhanh:** tải cả hai tệp CSV đúng phiên bản nhóm đã dùng tại
+https://drive.google.com/drive/folders/1ILnJkPtcwqSPiiCEIR1UbV91Vgd1c0IN
+rồi đặt vào `data/raw/` như sơ đồ bên dưới.
+>>>>>>> Stashed changes
 
 Đặt hai CSV nguồn vào:
 
@@ -113,7 +135,10 @@ data/raw/
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+<<<<<<< Updated upstream
 .\.venv\Scripts\python.exe -m pip install matplotlib==3.11.2 pytest==9.2.0
+=======
+>>>>>>> Stashed changes
 ```
 
 Các lệnh gọi trực tiếp Python của môi trường ảo,
@@ -164,7 +189,13 @@ Xem chi tiết khi có lỗi:
 Kiểm thử dùng dữ liệu mẫu và thư mục tạm, gồm:
 
 - Cấu hình và danh sách 5 hình.
+<<<<<<< Updated upstream
 - Nạp đủ dữ liệu, không lọc hoặc loại trùng sớm.
+=======
+- `nap_du_lieu`: nạp đủ hai nguồn, nhận một thư mục hoặc một tệp CSV,
+  không lọc, không loại trùng sớm, không ghi tệp; bảng rỗng, thiếu cột,
+  cột toàn thiếu.
+>>>>>>> Stashed changes
 - Làm sạch không sửa đầu vào và không ghi tệp.
 - Duplicate có kiểm soát đối với danh mục.
 - Không đổi thường tùy tiện mã chỉ tiêu hoặc URL.
@@ -257,8 +288,13 @@ có thể thay `.\.venv\Scripts\python.exe` bằng `py`.
 │       └── h5_tuoi_tho_va_daly.png
 └── tai_lieu/
     ├── tu_dien_du_lieu.md
+<<<<<<< Updated upstream
     ├── BAO_CAO.pdf                         # Sản phẩm bàn giao
     └── SLIDE.pdf                          # Sản phẩm bàn giao
+=======
+    ├── BAO_CAO.pdf                         
+    └── SLIDE.pdf                          
+>>>>>>> Stashed changes
 ```
 
 Luồng chương trình:
@@ -285,7 +321,10 @@ CSV nguồn
 
 Họ tên và số commit thực tế được ghi trong `PHAN_CONG.md`.
 
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 ## Danh sach lop
 
 | Tên lớp | Tệp | Trách nhiệm |
@@ -301,7 +340,11 @@ Họ tên và số commit thực tế được ghi trong `PHAN_CONG.md`.
 | `LamSachWHO` | `lam_sach.py` | Chuẩn hóa WHO, bổ sung số từ Value. |
 | `QuyTrinhLamSach` | `lam_sach.py` | Điều phối, loại bản sao và thống kê thao tác. |
 | `ChuanBiPhanTich` | `phan_tich.py` | Chọn phạm vi và ghép bảng nghiên cứu. |
+<<<<<<< Updated upstream
 | `ThamSoPhanTich` | `phan_tich.py` | Lưu và kiểm tra tham số, gồm hai phân vị. |
+=======
+| `ThamSoPhanTich` | `phan_tich.py` | Lưu tham số phân tích lấy từ cấu hình và kiểm tra hai phân vị nằm trong (0, 1). |
+>>>>>>> Stashed changes
 | `PhanTichChiYTe` | `phan_tich.py` | Tổng hợp, tính thay đổi, đánh dấu và phân rã đóng góp. |
 | `VeBieuDo` | `bieu_do.py` | Tạo và lưu 5 PNG từ kết quả phân tích. |
 | `DieuPhoi` | `chay.py` | Điều phối, ghi tệp và quản lý trạng thái chạy. |
@@ -320,7 +363,13 @@ Các quan hệ chính:
 - Hai bộ làm sạch kế thừa `LamSachNguon`.
 - `GhepNguon` chứa bộ nạp; `QuyTrinhLamSach` chứa bộ làm sạch.
 - `VeBieuDo` nhận và sử dụng `PhanTichChiYTe`.
+<<<<<<< Updated upstream
 - Các lớp có `__repr__`, `PhanTichChiYTe` có `__len__`,
+=======
+- Các lớp xử lý đều có `__repr__` (`ThamSoPhanTich` dùng `__repr__`
+  do `dataclass` sinh), `LoiDuAn` có `__str__` kèm tệp và cột,
+  `PhanTichChiYTe` có `__len__`,
+>>>>>>> Stashed changes
   cùng các `property`, `classmethod`, `staticmethod` phù hợp.
 
 ### Sáu hàm công khai
@@ -335,6 +384,11 @@ ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]
 ```
 
 Các hàm được xuất qua `__init__.py` và là lớp vỏ gọi đối tượng xử lý.
+<<<<<<< Updated upstream
+=======
+`nap_du_lieu` nhận thư mục `data/raw` (nạp mọi nguồn khai báo trong
+`cau_hinh.yaml`) hoặc một tệp CSV (nhận diện nguồn theo tên cột).
+>>>>>>> Stashed changes
 
 ## Quyet dinh lam sach du lieu
 
@@ -387,7 +441,11 @@ Tỷ lệ trong JSON được nhân 100 khi trình bày bằng phần trăm.
 ### Kết quả chính theo giới
 
 | Chỉ tiêu | Nam | Nữ | Khóa JSON |
+<<<<<<< Updated upstream
 |---|---|---|---|
+=======
+|---|---:|---:|---|
+>>>>>>> Stashed changes
 | Tuổi thọ năm 2000 | 68,2 năm | 76,7 năm | `tuoi_tho_dau_<gioi>` |
 | Tuổi thọ năm 2023 | 70,1 năm | 78,5 năm | `tuoi_tho_cuoi_<gioi>` |
 | DALY năm 2000 | 41.343,6 | 27.883,0 | `daly_dau_<gioi>` |
@@ -403,14 +461,20 @@ Tỷ lệ trong JSON được nhân 100 khi trình bày bằng phần trăm.
 | Tương quan thay đổi tuổi thọ và thay đổi DALY | −0,0456 | −0,3540 | `tuong_quan_<gioi>` |
 
 DALY tính theo DALY trên 100.000 dân, chuẩn hóa theo tuổi.
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 Ở cả hai giới, nhóm năm được chọn có mức giảm DALY trung bình nhỏ hơn
 nhóm năm còn lại. Tuy nhiên, sự đồng thời theo ngưỡng không xuất hiện
 ở mọi năm được chọn.
 
 Hệ số chi y tế công cuối/đầu kỳ là 10,0961 theo giá hiện hành,
 không phải mức tăng đã khử lạm phát.
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 Khóa JSON: `he_so_chi_y_te_cong_thuc_<gioi>`; phải đọc cùng
 `co_so_gia_chi_y_te` (hiện là `gia_hien_hanh`).
 
@@ -466,7 +530,11 @@ nhận xét và kết luận được viết trong báo cáo.
 |---|---|
 | Hệ điều hành | Windows, chạy bằng PowerShell |
 | Python | 3.12.3 |
+<<<<<<< Updated upstream
 | Thư viện | numpy 2.5.5, pandas 3.1.2, PyYAML 6.0.4, theo `requirements.txt`; matplotlib 3.11.2 và pytest 9.2.0 cài thêm ở mục `Cach chay` |
+=======
+| Thư viện | numpy 2.5.5, pandas 3.1.2, PyYAML 6.0.4, matplotlib 3.11.2, pytest 9.2.0 và các gói phụ thuộc, ghim trong `requirements.txt` (sinh bằng `pip freeze`) |
+>>>>>>> Stashed changes
 | Notebook | Cần thêm kernel Jupyter (`pip install ipykernel`) nếu chưa có |
 | Seed mặc định | 2026, lấy từ `cau_hinh.yaml` |
 
