@@ -1,502 +1,484 @@
-"""Mo-dun nap va ghep cac nguon du lieu GBD, WHO va chi so gia."""
+"""Nap day du cac nguon, doi ten cot va tao bang ban ghi co cot nguon.
+
+Khau nap khong loc pham vi nghien cuu, khong lam sach gia tri,
+khong loai trung va khong ghi tep.
+
+GBD, WHO va chi so gia (neu co) duoc noi theo chieu doc.
+Viec chon chi so va ghep theo khoa nam/gioi tinh nam trong
+ChuanBiPhanTich cua mo-dun phan_tich.py.
+"""
 
 from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any
+from typing import ClassVar
 
 import pandas as pd
 
-try:
-    from . import lop_co_so as _co_so
-except ImportError:  # chay truc tiep tep nay
-    _co_so = None
-
-# Uu tien lop loi trong lop_co_so.py (TV1); lop nao chua co thi dung ban du phong.
-LoiDuAn = getattr(_co_so, "LoiDuAn", Exception)
-
-
-def _lop_loi(ten: str) -> type[Exception]:
-    """Lay lop loi tu lop_co_so, neu chua co thi tao lop du phong."""
-    return getattr(_co_so, ten, None) or type(ten, (LoiDuAn,), {})
-
-
-NguonDuLieuError = _lop_loi("NguonDuLieuError")
-ThieuCotError = _lop_loi("ThieuCotError")
-BangRongError = _lop_loi("BangRongError")
-CotRongError = _lop_loi("CotRongError")
-
-
-logger = logging.getLogger(__name__)
-
-DOI_TEN_GBD: dict[str, str] = {
-    "population_group_id": "ma_nhom_dan_so",
-    "population_group_name": "ten_nhom_dan_so",
-    "measure_id": "ma_thuoc_do",
-    "measure_name": "ten_thuoc_do",
-    "location_id": "ma_dia_diem",
-    "location_name": "ten_dia_diem",
-    "sex_id": "ma_gioi_tinh",
-    "sex_name": "gioi_tinh",
-    "age_id": "ma_nhom_tuoi",
-    "age_name": "nhom_tuoi",
-    "cause_id": "ma_nhom_benh",
-    "cause_name": "nhom_benh",
-    "metric_id": "ma_loai_chi_so",
-    "metric_name": "loai_chi_so",
-    "year": "nam",
-    "val": "gia_tri_gbd",
-    "upper": "can_tren_gbd",
-    "lower": "can_duoi_gbd",
-}
-
-COT_HANG_SO_GBD: tuple[str, ...] = (
-    "ma_nhom_dan_so",
-    "ten_nhom_dan_so",
-    "ma_thuoc_do",
-    "ten_thuoc_do",
-    "ma_dia_diem",
-    "ten_dia_diem",
+from .cau_hinh import CauHinh
+from .lop_co_so import (
+    BangRongError,
+    CauHinhError,
+    CotRongError,
+    LoiDuAn,
+    NguonDuLieuError,
+    ThieuCotError,
 )
 
-DOI_TEN_WHO: dict[str, str] = {
-    "GHO (CODE)": "ma_chi_so_who",
-    "GHO (DISPLAY)": "ten_chi_so_who",
-    "GHO (URL)": "duong_dan_chi_so",
-    "YEAR (DISPLAY)": "nam",
-    "STARTYEAR": "nam_bat_dau",
-    "ENDYEAR": "nam_ket_thuc",
-    "REGION (CODE)": "ma_khu_vuc",
-    "REGION (DISPLAY)": "ten_khu_vuc",
-    "COUNTRY (CODE)": "ma_quoc_gia",
-    "COUNTRY (DISPLAY)": "ten_quoc_gia",
-    "DIMENSION (TYPE)": "loai_chieu",
-    "DIMENSION (CODE)": "ma_chieu",
-    "DIMENSION (NAME)": "ten_chieu",
-    "Numeric": "gia_tri_so_who",
-    "Value": "gia_tri_chuoi_who",
-    "Low": "can_duoi_who",
-    "High": "can_tren_who",
-}
 
-ANH_XA_CHI_SO_WHO: dict[str, str] = {
-    "WHOSIS_000001": "tuoi_tho",
-    "WHOSIS_000002": "tuoi_tho_khoe_manh",
-    "GHED_GGHE-D_pc_US_SHA2011": "chi_y_te_cong_binh_quan_usd",
-    "GHED_CHE_pc_US_SHA2011": "chi_y_te_binh_quan_usd",
-}
-
-ANH_XA_GIOI_TINH: dict[str, str] = {
-    "SEX_MLE": "nam",
-    "SEX_FMLE": "nu",
-    "SEX_BTSX": "chung",
-    "Male": "nam",
-    "Female": "nu",
-    "Both": "chung",
-    "Both sexes": "chung",
-}
-
-
-def _chuan_hoa_gioi_tinh(series: pd.Series) -> pd.Series:
-    """Chuan hoa cot gioi tinh va giu nguyen gia tri thieu (NaN/None/pd.NA)."""
-    # Chi strip/anh xa gia tri khac thieu de khong bien NaN thanh chuoi "nan".
-    khop = series.notna()
-    ket_qua = series.where(khop, None)
-    if khop.any():
-        chuan = ket_qua.loc[khop].astype(str).str.strip().replace(ANH_XA_GIOI_TINH)
-        ket_qua.loc[khop] = chuan
-    return ket_qua
-
-
-def _mau_khoa_log(
-    cac_khoa: set[tuple[Any, Any]], gioi_han: int = 5
-) -> list[tuple[Any, Any]]:
-    """Chuyen tap khoa sang dang de doc khi ghi log canh bao."""
-    mau: list[tuple[Any, Any]] = []
-    for nam_val, gt_val in sorted(cac_khoa, key=str)[:gioi_han]:
-        nam_gon = None if pd.isna(nam_val) else int(nam_val)
-        gt_gon = None if pd.isna(gt_val) else str(gt_val)
-        mau.append((nam_gon, gt_gon))
-    return mau
+NHAT_KY = logging.getLogger(__name__)
 
 
 class NapDuLieuBase(ABC):
-    """Lop truu tuong lam giao dien chung cho moi nguon du lieu."""
+    """Giao dien chung cho cac bo nap CSV.
 
-    def __init__(self, duong_dan: str | Path) -> None:
-        """Khoi tao bo nap voi duong dan tep nguon."""
-        self.duong_dan = Path(duong_dan)
+    Thuoc tinh:
+        TEN_NGUON: khoa nguon trong cau_hinh.yaml.
+        duong_dan: duong dan tep CSV can doc.
+    """
 
-    def _kiem_tra_tep(self) -> None:
-        """Kiem tra tep ton tai, bao NguonDuLieuError neu khong tim thay."""
-        if not self.duong_dan.is_file():
-            raise NguonDuLieuError(f"Khong tim thay tep du lieu: {self.duong_dan}")
-
-    @staticmethod
-    def _kiem_tra_bang_khong_rong(df: pd.DataFrame, ten_nguon: str) -> None:
-        """Bao BangRongError neu bang du lieu khong co dong nao."""
-        if df.empty:
-            raise BangRongError(f"Bang du lieu {ten_nguon} rong (0 dong).")
-
-    @staticmethod
-    def _kiem_tra_cot_bat_buoc(
-        df: pd.DataFrame, cac_cot: tuple[str, ...], ten_nguon: str
-    ) -> None:
-        """Bao ThieuCotError neu thieu cot bat buoc trong bang."""
-        cot_thieu = [cot for cot in cac_cot if cot not in df.columns]
-        if cot_thieu:
-            raise ThieuCotError(
-                f"Bang du lieu {ten_nguon} thieu cot bat buoc: {cot_thieu}"
-            )
-
-    @staticmethod
-    def _kiem_tra_cot_rong(
-        df: pd.DataFrame, cac_cot: tuple[str, ...], ten_nguon: str
-    ) -> None:
-        """Bao CotRongError neu cot bat buoc toan gia tri thieu."""
-        cot_rong = [cot for cot in cac_cot if df[cot].isna().all()]
-        if cot_rong:
-            raise CotRongError(
-                f"Bang du lieu {ten_nguon} co cot toan gia tri thieu: {cot_rong}"
-            )
-
-    @abstractmethod
-    def nap(self) -> pd.DataFrame:
-        """Doc va tra ve DataFrame tu nguon du lieu."""
-
-    def __repr__(self) -> str:
-        """Tra ve chuoi bieu dien doi tuong nap du lieu."""
-        return f"{type(self).__name__}(duong_dan={str(self.duong_dan)!r})"
-
-
-class NapGBDCSV(NapDuLieuBase):
-    """Nap du lieu ganh nang benh tat GBD tu tep CSV."""
-
-    COT_BAT_BUOC: tuple[str, ...] = ("nam", "gioi_tinh", "nhom_benh", "gia_tri_gbd")
-
-    def nap(self) -> pd.DataFrame:
-        """Doc tep CSV GBD, doi ten cot chuan, bo cot hang so va loc DALY."""
-        self._kiem_tra_tep()
-        df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
-        self._kiem_tra_bang_khong_rong(df, "GBD")
-
-        df = df.rename(columns=DOI_TEN_GBD)
-        self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "GBD")
-
-        cot_hang_so = [
-            cot
-            for cot in COT_HANG_SO_GBD
-            if cot in df.columns and df[cot].nunique(dropna=False) <= 1
-        ]
-        if cot_hang_so:
-            df = df.drop(columns=cot_hang_so)
-
-        if "nhom_tuoi" in df.columns and "loai_chi_so" in df.columns:
-            df = df[
-                (df["nhom_tuoi"] == "Age-standardized") & (df["loai_chi_so"] == "Rate")
-            ].copy()
-        self._kiem_tra_bang_khong_rong(df, "GBD sau khi loc Age-standardized & Rate")
-
-        df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
-        df["gioi_tinh"] = _chuan_hoa_gioi_tinh(df["gioi_tinh"])
-        self._kiem_tra_cot_rong(df, self.COT_BAT_BUOC, "GBD")
-        return df
-
-
-class NapWHOCSV(NapDuLieuBase):
-    """Nap va loc dung cac chi so WHO can dung tu tep CSV."""
-
-    MA_CHI_SO_MAC_DINH: tuple[str, ...] = (
-        "WHOSIS_000001",
-        "WHOSIS_000002",
-        "GHED_GGHE-D_pc_US_SHA2011",
-        "GHED_CHE_pc_US_SHA2011",
-    )
-    COT_BAT_BUOC: tuple[str, ...] = ("ma_chi_so_who", "nam")
+    TEN_NGUON: ClassVar[str]
 
     def __init__(
         self,
         duong_dan: str | Path,
-        ma_chi_so: list[str] | tuple[str, ...] | None = None,
+        cau_hinh: CauHinh | None = None,
     ) -> None:
-        """Khoi tao bo nap WHO voi duong dan tep va danh sach ma chi so."""
-        super().__init__(duong_dan)
-        self.ma_chi_so = (
-            tuple(ma_chi_so) if ma_chi_so is not None else self.MA_CHI_SO_MAC_DINH
+        """Nhan duong dan CSV va cau hinh.
+
+        Tham so:
+            duong_dan: duong dan tep nguon.
+            cau_hinh: None thi dung cau hinh hien hanh hoac mac dinh.
+        """
+        self.duong_dan = Path(duong_dan).resolve()
+        self._ch = cau_hinh if cau_hinh is not None else CauHinh.mac_dinh()
+
+    def _yeu_cau_cot(
+        self,
+        bang: pd.DataFrame,
+        cac_cot: list[str],
+    ) -> None:
+        """Kiem tra cac cot bat buoc, kem duong dan trong thong bao loi."""
+        thieu = [cot for cot in cac_cot if cot not in bang.columns]
+        if thieu:
+            raise ThieuCotError(thieu, tep=self.duong_dan)
+
+    def _nhom_cot_can_du_lieu(self) -> list[tuple[str, ...]]:
+        """Cac nhom cot, moi nhom phai co it nhat mot o co gia tri.
+
+        Mac dinh moi cot bat buoc la mot nhom rieng. Lop con cai de
+        khi nguon co cot duoc phep trong hoan toan.
+        """
+        return [(cot,) for cot in self._ch.cot_bat_buoc(self.TEN_NGUON)]
+
+    def _yeu_cau_co_du_lieu(self, bang: pd.DataFrame) -> None:
+        """Bao loi khi mot nhom cot bat buoc toan gia tri thieu.
+
+        Chi kiem tra, khong sua gia tri trong bang.
+
+        Tham so:
+            bang: bang da doi ten cot.
+
+        Ngoai le:
+            CotRongError: khi moi o cua mot nhom cot deu thieu.
+        """
+        ky_hieu = {str(x).strip() for x in self._ch.gia_tri_thieu} | {""}
+        cot_rong: list[str] = []
+
+        for nhom in self._nhom_cot_can_du_lieu():
+            co_du_lieu = any(
+                not bang[cot].str.strip().isin(ky_hieu).all()
+                for cot in nhom
+                if cot in bang.columns
+            )
+            if not co_du_lieu:
+                cot_rong.extend(nhom)
+
+        if cot_rong:
+            raise CotRongError(cot_rong, tep=self.duong_dan)
+
+    def _doc_va_doi_ten(self) -> pd.DataFrame:
+        """Doc CSV va doi ten cot theo cau hinh, khong xu ly gia tri.
+
+        Doc cac cot o dang object va khong tu nhan dien ky hieu thieu.
+        Nho do, cac chuoi nhu 'NA', 'n/a', '. . .' van duoc chuyen
+        nguyen ven sang khau lam sach.
+
+        Tra ve:
+            Bang co ten cot da doi, chua them cot nguon.
+
+        Ngoai le:
+            NguonDuLieuError: khi tep khong doc duoc.
+            BangRongError: khi tep khong co ban ghi.
+            ThieuCotError: khi thieu cot bat buoc sau doi ten.
+            CotRongError: khi cot bat buoc toan gia tri thieu.
+            LoiDuAn: khi ten cot sau doi ten bi trung hoac co cot
+                nguon trung voi cot danh dau cua chuong trinh.
+        """
+        if not self.duong_dan.is_file():
+            raise NguonDuLieuError(
+                "Khong tim thay tep CSV hoac duong dan khong phai tep.",
+                tep=self.duong_dan,
+            )
+
+        try:
+            bang = pd.read_csv(
+                self.duong_dan,
+                encoding="utf-8-sig",
+                dtype=object,
+                keep_default_na=False,
+                low_memory=False,
+            )
+        except pd.errors.EmptyDataError as loi:
+            raise BangRongError(tep=self.duong_dan) from loi
+        except (OSError, UnicodeError, pd.errors.ParserError) as loi:
+            raise NguonDuLieuError(
+                f"Khong doc duoc CSV: {loi}",
+                tep=self.duong_dan,
+            ) from loi
+
+        if bang.empty:
+            raise BangRongError(tep=self.duong_dan)
+
+        bang = bang.rename(
+            columns=self._ch.doi_ten_cot(self.TEN_NGUON)
         )
 
-    def nap(self) -> pd.DataFrame:
-        """Doc tep CSV WHO, doi ten cot chuan va loc dung ma chi so."""
-        self._kiem_tra_tep()
-        df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
-        self._kiem_tra_bang_khong_rong(df, "WHO")
-
-        df = df.rename(columns=DOI_TEN_WHO)
-        self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "WHO")
-
-        if self.ma_chi_so:
-            df = df[df["ma_chi_so_who"].isin(self.ma_chi_so)].copy()
-        self._kiem_tra_bang_khong_rong(df, "WHO sau khi loc ma chi so")
-
-        cot_gia_tri = [
-            c for c in ("gia_tri_so_who", "gia_tri_chuoi_who") if c in df.columns
-        ]
-        if not cot_gia_tri:
-            raise ThieuCotError("Bang du lieu WHO thieu ca cot 'Numeric' va 'Value'.")
-        # Lay Numeric, o nao trong thi bu bang Value (neu Value la so).
-        gia_tri = pd.to_numeric(df[cot_gia_tri[0]], errors="coerce")
-        for cot in cot_gia_tri[1:]:
-            gia_tri = gia_tri.fillna(pd.to_numeric(df[cot], errors="coerce"))
-        df["gia_tri_so_who"] = gia_tri
-
-        df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
-        if "ten_chieu" in df.columns:
-            df["gioi_tinh"] = _chuan_hoa_gioi_tinh(df["ten_chieu"])
-        self._kiem_tra_cot_rong(df, ("nam", "gia_tri_so_who"), "WHO")
-        return self._bo_trung(df)
-
-    @staticmethod
-    def _bo_trung(df: pd.DataFrame) -> pd.DataFrame:
-        """Bo dong trung khoa cung gia tri; bao loi neu gia tri mau thuan."""
-        khoa = [c for c in ("ma_chi_so_who", "nam", "gioi_tinh") if c in df.columns]
-        so_gia_tri = df.groupby(khoa, dropna=False)["gia_tri_so_who"].nunique()
-        if (so_gia_tri > 1).any():
-            raise NguonDuLieuError(
-                "WHO co khoa trung nhung gia tri khac nhau: "
-                f"{so_gia_tri[so_gia_tri > 1].index.tolist()[:5]}"
+        cot_trung = bang.columns[bang.columns.duplicated()].tolist()
+        if cot_trung:
+            raise LoiDuAn(
+                "Ten cot bi trung sau khi doi ten.",
+                tep=self.duong_dan,
+                cot=cot_trung,
             )
-        # Dua dong co gia tri len truoc de khong giu nham dong trong.
-        gon = df.sort_values("gia_tri_so_who").drop_duplicates(subset=khoa)
-        if len(gon) < len(df):
-            logger.warning("Da bo %d dong WHO trung khoa.", len(df) - len(gon))
-        return gon.sort_index()
+
+        if "nguon" in bang.columns:
+            raise LoiDuAn(
+                "Cot nguon duoc danh rieng de danh dau nguon du lieu.",
+                tep=self.duong_dan,
+                cot="nguon",
+            )
+
+        self._yeu_cau_cot(
+            bang,
+            self._ch.cot_bat_buoc(self.TEN_NGUON),
+        )
+        self._yeu_cau_co_du_lieu(bang)
+        return bang
+
+    def _gan_nguon(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Them cot nguon va ghi nhat ky, khong thay doi so ban ghi."""
+        ket = bang.copy()
+        ket.insert(0, "nguon", self.TEN_NGUON)
+
+        NHAT_KY.info(
+            "[nap %s] tep=%s; vao=%d; ra=%d; loai=0; "
+            "giu day du cot va pham vi du lieu",
+            self.TEN_NGUON,
+            self.duong_dan,
+            len(bang),
+            len(ket),
+        )
+        return ket
+
+    @abstractmethod
+    def nap(self) -> pd.DataFrame:
+        """Doc nguon va tra ve bang co cot nguon, khong ghi tep."""
 
     def __repr__(self) -> str:
-        """Tra ve chuoi bieu dien doi tuong nap WHO."""
+        """Bieu dien ngan gon bo nap."""
         return (
-            f"{type(self).__name__}(duong_dan={str(self.duong_dan)!r}, "
-            f"so_chi_so={len(self.ma_chi_so)})"
+            f"{type(self).__name__}"
+            f"(duong_dan={str(self.duong_dan)!r})"
         )
+
+
+class NapGBDCSV(NapDuLieuBase):
+    """Nap toan bo GBD, giu ca cot hang va moi nhom tuoi/loai chi so."""
+
+    TEN_NGUON = "gbd"
+
+    def nap(self) -> pd.DataFrame:
+        """Doc GBD va danh dau nguon.
+
+        Kiem tra cac cot can cho dieu kien loc ve sau, nhung khong
+        ap dung dieu kien loc tai buoc nap.
+
+        Tra ve:
+            Toan bo ban ghi GBD voi cot nguon bang 'gbd'.
+        """
+        bang = self._doc_va_doi_ten()
+
+        # Giu cac cot nay de ChuanBiPhanTich loc sau khi lam sach.
+        self._yeu_cau_cot(bang, list(self._ch.loc_gbd()))
+
+        return self._gan_nguon(bang)
+
+
+class NapWHOCSV(NapDuLieuBase):
+    """Nap toan bo WHO, giu cac chieu phan loai va noi dung dang chu."""
+
+    TEN_NGUON = "who"
+
+    def _nhom_cot_can_du_lieu(self) -> list[tuple[str, ...]]:
+        """WHO chi bat buoc co ma chi so, nam va gia tri.
+
+        Cac cot chieu co the trong khi chi so khong chia theo chieu.
+        Gia tri co the nam o cot so hoac cot chuoi (Numeric, Value).
+        """
+        return [
+            ("ma_chi_so_who",),
+            ("nam",),
+            ("gia_tri_so_who", "gia_tri_chuoi_who"),
+        ]
+
+    def nap(self) -> pd.DataFrame:
+        """Doc WHO va danh dau nguon.
+
+        Khong loc ma chi so, khong suy gioi tinh tu moi ten_chieu,
+        khong xoay bang va khong loai trung theo nam/gioi tinh.
+
+        Tra ve:
+            Toan bo ban ghi WHO voi cot nguon bang 'who'.
+        """
+        bang = self._doc_va_doi_ten()
+        dieu_kien = self._ch.nguon("who").get("loc", {})
+
+        # Chi kiem tra luoc do; loc quoc gia o khau phan tich.
+        self._yeu_cau_cot(bang, list(dieu_kien))
+
+        return self._gan_nguon(bang)
 
 
 class NapChiSoGiaCSV(NapDuLieuBase):
-    """Nap du lieu chi so gia (CPI / GDP deflator) tu tep CSV."""
+    """Nap bang chi so gia neu nguon nay duoc cung cap."""
 
-    COT_BAT_BUOC: tuple[str, ...] = ("nam", "chi_so_gia")
+    TEN_NGUON = "chi_so_gia"
 
     def nap(self) -> pd.DataFrame:
-        """Doc tep CSV chi so gia va chuan bi hai cot nam, chi_so_gia."""
-        self._kiem_tra_tep()
-        df = pd.read_csv(self.duong_dan, encoding="utf-8-sig", low_memory=False)
-        self._kiem_tra_bang_khong_rong(df, "chi so gia")
+        """Doc chi so gia, chua doi so hoac loai nam sai.
 
-        doi_ten: dict[str, str] = {}
-        for cot in df.columns:
-            chuan = cot.strip().lower()
-            if chuan in ("year", "nam", "year (display)"):
-                doi_ten[cot] = "nam"
-            elif chuan in ("cpi", "chi_so_gia", "value", "val"):
-                doi_ten[cot] = "chi_so_gia"
-        df = df.rename(columns=doi_ten)
-        self._kiem_tra_cot_bat_buoc(df, self.COT_BAT_BUOC, "chi so gia")
+        Ten cot duoc doi theo doi_ten_cot.chi_so_gia.
+        Neu anh xa rong, tep phai da co cac cot chuan trong
+        cot.chi_so_gia, vi du nam va chi_so_gia.
 
-        df["nam"] = pd.to_numeric(df["nam"], errors="coerce").astype("Int64")
-        df["chi_so_gia"] = pd.to_numeric(df["chi_so_gia"], errors="coerce")
-        df = df.dropna(subset=["nam"])
-        self._kiem_tra_cot_rong(df, self.COT_BAT_BUOC, "chi so gia")
-        if df["nam"].dropna().duplicated().any():
-            raise NguonDuLieuError("Bang chi so gia co nam bi lap.")
-        return df
+        Tra ve:
+            Toan bo ban ghi chi so gia co cot nguon.
+        """
+        bang = self._doc_va_doi_ten()
+        return self._gan_nguon(bang)
 
 
 class GhepNguon:
-    """Ghep cac nguon du lieu theo khoa (nam, gioi_tinh) qua quan he chua."""
+    """Chua cac bo nap va noi ban ghi nguon theo chieu doc.
 
-    def __init__(
-        self,
-        nap_gbd: NapDuLieuBase,
-        nap_who: NapDuLieuBase,
-        nap_chi_so_gia: NapDuLieuBase | None = None,
-        bat_buoc_chi_so_gia: bool = False,
-    ) -> None:
-        """Nhan cac doi tuong nap du lieu de chuan bi ghep bang."""
-        self.nap_gbd = nap_gbd
-        self.nap_who = nap_who
-        self.nap_chi_so_gia = nap_chi_so_gia
-        self.bat_buoc_chi_so_gia = bat_buoc_chi_so_gia
-        self.so_khoa_khong_khop: dict[str, int] = {}
+    Day la bang luu ban ghi nguon, khong phai bang nghien cuu
+    da ghep theo nam/gioi tinh.
 
-    @staticmethod
-    def _xoay_who(df: pd.DataFrame, khoa: list[str]) -> pd.DataFrame:
-        """Xoay bang WHO dang dai thanh moi chi so mot cot."""
-        if df.empty:
-            return pd.DataFrame(columns=khoa)
-        return (
-            df.pivot(index=khoa, columns="ma_chi_so_who", values="gia_tri_so_who")
-            .reset_index()
-            .rename(columns=ANH_XA_CHI_SO_WHO)
-            .rename_axis(columns=None)
-        )
+    Cac cot khong ap dung cho mot nguon se trong sau khi noi.
+    Khau lam sach phai thong ke gia tri thieu theo tung nguon.
+    """
 
-    def _tach_bang_who(self, df_who: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Tach theo tung ma chi so: co gioi tinh hoac chi theo nam."""
-        if "gioi_tinh" not in df_who.columns:
-            df_who = df_who.assign(gioi_tinh=None)
-        ma_co_gt = set(df_who.loc[df_who["gioi_tinh"].notna(), "ma_chi_so_who"])
-        thuoc_co_gt = df_who["ma_chi_so_who"].isin(ma_co_gt)
-        bi_bo = thuoc_co_gt & df_who["gioi_tinh"].isna()
-        if bi_bo.any():
-            logger.warning(
-                "Bo %d dong WHO thieu gioi tinh cua chi so co tach gioi.", bi_bo.sum()
+    CAC_BO_NAP: ClassVar[dict[str, type[NapDuLieuBase]]] = {
+        "gbd": NapGBDCSV,
+        "who": NapWHOCSV,
+        "chi_so_gia": NapChiSoGiaCSV,
+    }
+
+    def __init__(self, cac_bo_nap: list[NapDuLieuBase]) -> None:
+        """Nhan danh sach doi tuong nap de thuc hien quan he chua.
+
+        Ngoai le:
+            CauHinhError: khi danh sach rong hoac mot nguon bi lap.
+        """
+        if not cac_bo_nap:
+            raise CauHinhError("Khong co nguon du lieu de nap.")
+
+        ten_nguon = [bo.TEN_NGUON for bo in cac_bo_nap]
+        if len(ten_nguon) != len(set(ten_nguon)):
+            raise CauHinhError(
+                "Mot nguon du lieu bi khai bao nhieu lan.",
+                cot="nguon",
             )
-        return (
-            self._xoay_who(df_who[thuoc_co_gt & ~bi_bo], ["nam", "gioi_tinh"]),
-            self._xoay_who(df_who[~thuoc_co_gt], ["nam"]),
-        )
+
+        self._cac_bo_nap = list(cac_bo_nap)
+        self._so_dong_theo_nguon: dict[str, int] = {}
+
+    @property
+    def so_dong_theo_nguon(self) -> dict[str, int]:
+        """Ban sao so dong cua tung nguon trong lan nap gan nhat."""
+        return dict(self._so_dong_theo_nguon)
+
+    @classmethod
+    def tu_thu_muc(
+        cls,
+        duong_dan: str | Path,
+        cau_hinh: CauHinh | None = None,
+    ) -> GhepNguon:
+        """Tao cac bo nap tu thu muc raw va cau hinh.
+
+        Tham so:
+            duong_dan: thu muc chua du lieu raw. Duong dan tuong doi
+                duoc tinh tu thu_muc_goc cua cau hinh.
+            cau_hinh: None thi dung CauHinh.mac_dinh().
+
+        Quy tac duong dan:
+            Nguon nam trong raw cua cau hinh duoc tim theo cung
+            duong dan con trong thu muc duong_dan truyen vao.
+            Nguon ngoai raw, vi du chi so gia trong external,
+            van dung duong dan khai bao trong cau hinh.
+
+        Ngoai le:
+            CauHinhError: khi nguon hoac loai tep chua duoc ho tro.
+            NguonDuLieuError: khi thu muc raw hoac nguon bat buoc
+                khong ton tai.
+        """
+        ch = cau_hinh if cau_hinh is not None else CauHinh.mac_dinh()
+
+        raw = Path(duong_dan)
+        if not raw.is_absolute():
+            raw = ch.thu_muc_goc / raw
+        raw = raw.resolve()
+
+        if not raw.is_dir():
+            raise NguonDuLieuError(
+                "Duong dan nap phai la thu muc du lieu raw ton tai.",
+                tep=raw,
+            )
+
+        raw_cau_hinh = ch.duong_dan("raw").resolve()
+        cac_bo_nap: list[NapDuLieuBase] = []
+
+        for ten, thong_tin in ch.cac_nguon.items():
+            lop_nap = cls.CAC_BO_NAP.get(ten)
+            if lop_nap is None:
+                raise CauHinhError(
+                    "Nguon du lieu chua co lop nap tuong ung.",
+                    cot=f"nguon.{ten}",
+                )
+
+            if thong_tin["loai"].strip().casefold() != "csv":
+                raise CauHinhError(
+                    "Bo nap hien tai chi ho tro CSV.",
+                    cot=f"nguon.{ten}.loai",
+                )
+
+            tep_cau_hinh = ch.duong_dan_nguon(ten).resolve()
+
+            if tep_cau_hinh.is_relative_to(raw_cau_hinh):
+                tep = raw / tep_cau_hinh.relative_to(raw_cau_hinh)
+            else:
+                tep = tep_cau_hinh
+
+            if not tep.exists():
+                if thong_tin["bat_buoc"]:
+                    raise NguonDuLieuError(
+                        "Khong tim thay tep nguon bat buoc.",
+                        tep=tep,
+                    )
+
+                NHAT_KY.warning(
+                    "[nap] bo qua nguon tuy chon %s vi khong co tep: %s",
+                    ten,
+                    tep,
+                )
+                continue
+
+            # Nguon tuy chon co tep nhung tep hong van phai bao loi,
+            # khong am tham bo qua.
+            cac_bo_nap.append(lop_nap(tep, ch))
+
+        return cls(cac_bo_nap)
 
     def ghep(self) -> pd.DataFrame:
-        """Nap, ghep tat ca nguon va ghi nhat ky so khoa khong khop."""
-        df_gbd = self.nap_gbd.nap()
-        df_who = self.nap_who.nap()
-        NapDuLieuBase._kiem_tra_bang_khong_rong(df_gbd, "GBD")
-        NapDuLieuBase._kiem_tra_bang_khong_rong(df_who, "WHO")
+        """Nap cac nguon va noi ban ghi, khong ghep theo khoa nghien cuu.
 
-        who_gt, who_nam = self._tach_bang_who(df_who)
+        Tra ve:
+            DataFrame co cot nguon, giu nguyen so ban ghi cua
+            cac nguon da doc va giu moi cot sau doi ten.
 
-        khoa_gbd = set(zip(df_gbd["nam"], df_gbd["gioi_tinh"]))
-        khoa_who = (
-            set(zip(who_gt["nam"], who_gt["gioi_tinh"])) if not who_gt.empty else set()
-        )
-        chi_co_gbd = khoa_gbd - khoa_who
-        chi_co_who = khoa_who - khoa_gbd
+        Ngoai le:
+            LoiDuAn: khi ket qua nap khong dung cau truc.
+            BangRongError: khi mot nguon khong co ban ghi.
+        """
+        self._so_dong_theo_nguon = {}
+        cac_bang: list[pd.DataFrame] = []
+        so_dong: dict[str, int] = {}
 
-        self.so_khoa_khong_khop = {
-            "gbd_khong_khop_who": len(chi_co_gbd),
-            "who_khong_khop_gbd": len(chi_co_who),
-        }
-        logger.info(
-            "Doi chieu khoa (nam, gioi_tinh) GBD vs WHO: "
-            "chi co o GBD=%d, chi co o WHO=%d",
-            len(chi_co_gbd),
-            len(chi_co_who),
-        )
-        if chi_co_gbd:
-            logger.warning(
-                "Co %d khoa (nam, gioi_tinh) o GBD khong khop WHO (vd: %s)",
-                len(chi_co_gbd),
-                _mau_khoa_log(chi_co_gbd),
-            )
-        if chi_co_who:
-            logger.warning(
-                "Co %d khoa (nam, gioi_tinh) o WHO khong khop GBD (vd: %s)",
-                len(chi_co_who),
-                _mau_khoa_log(chi_co_who),
-            )
+        for bo in self._cac_bo_nap:
+            bang = bo.nap()
 
-        ket_qua = (
-            df_gbd.merge(who_gt, on=["nam", "gioi_tinh"], how="left")
-            if not who_gt.empty
-            else df_gbd.copy()
-        )
-        if not who_nam.empty:
-            ket_qua = ket_qua.merge(who_nam, on="nam", how="left")
-
-        if self.nap_chi_so_gia is not None:
-            try:
-                df_cpi = self.nap_chi_so_gia.nap()
-            except NguonDuLieuError:
-                if self.bat_buoc_chi_so_gia:
-                    raise
-                logger.warning(
-                    "Bo qua nguon chi so gia tuy chon khong co: %s",
-                    self.nap_chi_so_gia.duong_dan,
+            if not isinstance(bang, pd.DataFrame):
+                raise LoiDuAn(
+                    "Bo nap phai tra ve DataFrame.",
+                    tep=bo.duong_dan,
                 )
-                df_cpi = None
-
-            if df_cpi is not None:
-                nam_gbd = set(ket_qua["nam"].dropna())
-                nam_cpi = set(df_cpi["nam"].dropna())
-                khong_khop_cpi = nam_gbd - nam_cpi
-                self.so_khoa_khong_khop["khong_khop_chi_so_gia"] = len(khong_khop_cpi)
-                logger.info(
-                    "Doi chieu khoa nam voi chi so gia: khong khop=%d",
-                    len(khong_khop_cpi),
-                )
-                ket_qua = ket_qua.merge(
-                    df_cpi[["nam", "chi_so_gia"]],
-                    on="nam",
-                    how="left",
-                    validate="many_to_one",
+            if bang.empty:
+                raise BangRongError(tep=bo.duong_dan)
+            if "nguon" not in bang.columns:
+                raise ThieuCotError("nguon", tep=bo.duong_dan)
+            if not bang["nguon"].eq(bo.TEN_NGUON).all():
+                raise LoiDuAn(
+                    "Nhan nguon khong khop bo nap.",
+                    tep=bo.duong_dan,
+                    cot="nguon",
                 )
 
-        return ket_qua
+            cac_bang.append(bang)
+            so_dong[bo.TEN_NGUON] = len(bang)
 
-    @staticmethod
-    def tach_ba_bang(bang_ghep: pd.DataFrame) -> dict[str, pd.DataFrame]:
-        """Tach bang ghep thanh 3 bang khong lap: tuoi tho, chi tieu, DALY."""
-        cau_truc = {
-            "tuoi_tho": (["nam", "gioi_tinh"], ["tuoi_tho", "tuoi_tho_khoe_manh"]),
-            "chi_tieu": (
-                ["nam"],
-                [
-                    "chi_y_te_cong_binh_quan_usd",
-                    "chi_y_te_binh_quan_usd",
-                    "chi_so_gia",
-                ],
-            ),
-            "daly": (
-                ["nam", "gioi_tinh", "nhom_benh"],
-                ["gia_tri_gbd", "can_duoi_gbd", "can_tren_gbd"],
-            ),
-        }
-        bat_buoc = ("tuoi_tho", "chi_y_te_cong_binh_quan_usd", "gia_tri_gbd")
-        NapDuLieuBase._kiem_tra_cot_bat_buoc(bang_ghep, bat_buoc, "ghep")
-        ba_bang: dict[str, pd.DataFrame] = {}
-        for ten, (khoa, gia_tri) in cau_truc.items():
-            co = [c for c in gia_tri if c in bang_ghep.columns]
-            ba_bang[ten] = (
-                bang_ghep[khoa + co]
-                .dropna(subset=co, how="all")
-                .drop_duplicates(subset=khoa)
-                .sort_values(khoa)
-                .reset_index(drop=True)
+        ket = pd.concat(
+            cac_bang,
+            axis=0,
+            ignore_index=True,
+            sort=False,
+        )
+
+        if len(ket) != sum(so_dong.values()):
+            raise LoiDuAn(
+                "So dong sau noi khong bang tong so ban ghi nguon."
             )
-        return ba_bang
+
+        self._so_dong_theo_nguon = so_dong
+
+        NHAT_KY.info(
+            "[nap] noi ban ghi theo nguon=%s; ra=%d dong, %d cot; "
+            "khong loc, khong loai trung, khong nhan ban ban ghi",
+            self._so_dong_theo_nguon,
+            len(ket),
+            len(ket.columns),
+        )
+        NHAT_KY.info(
+            "[nap] so dong nay la so ban ghi nguon da noi; "
+            "khong phai so dong bang nghien cuu sau ghep theo khoa"
+        )
+
+        return ket
 
     def __repr__(self) -> str:
-        """Tra ve chuoi bieu dien doi tuong ghep nguon."""
-        return (
-            f"{type(self).__name__}(nap_gbd={self.nap_gbd!r}, "
-            f"nap_who={self.nap_who!r}, "
-            f"nap_chi_so_gia={self.nap_chi_so_gia!r})"
-        )
+        """Bieu dien cac bo nap duoc chua trong doi tuong."""
+        return f"GhepNguon(cac_bo_nap={self._cac_bo_nap!r})"
 
 
-def nap_du_lieu(
-    duong_dan_gbd: str | Path,
-    duong_dan_who: str | Path,
-    duong_dan_chi_so_gia: str | Path | None = None,
-    ma_chi_so_who: list[str] | tuple[str, ...] | None = None,
-) -> pd.DataFrame:
-    """Tao cac doi tuong nap, ghep nguon va tra ve mot bang."""
-    nap_cpi = (
-        None if duong_dan_chi_so_gia is None else NapChiSoGiaCSV(duong_dan_chi_so_gia)
-    )
-    return GhepNguon(
-        NapGBDCSV(duong_dan_gbd),
-        NapWHOCSV(duong_dan_who, ma_chi_so=ma_chi_so_who),
-        nap_cpi,
-        bat_buoc_chi_so_gia=nap_cpi is not None,
-    ).ghep()
+def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
+    """Nap day du cac nguon va tra ve bang ban ghi co cot nguon.
 
+    Tham so:
+        duong_dan: thu muc raw; ten tep va cac nguon bo sung
+            lay tu cau hinh hien hanh.
 
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
-    df_ghep = nap_du_lieu(
-        duong_dan_gbd="data/raw/IHME-GBD_2023_DATA-5f64631d-1.csv",
-        duong_dan_who="data/raw/health_indicators_vnm.csv",
-    )
-    print("Kich thuoc bang sau khi ghep:", df_ghep.shape)
-    print("Cac cot:", list(df_ghep.columns))
+    Tra ve:
+        DataFrame noi cac ban ghi GBD, WHO va chi so gia neu co.
+        Khong loc pham vi nghien cuu, khong lam sach va khong ghi tep.
+
+    Ngoai le:
+        CauHinhError: khi cau hinh nguon khong hop le.
+        NguonDuLieuError: khi khong doc duoc nguon.
+        BangRongError: khi nguon khong co ban ghi.
+        ThieuCotError: khi nguon thieu cot bat buoc.
+        CotRongError: khi cot bat buoc toan gia tri thieu.
+        LoiDuAn: khi cau truc bang khong hop le.
+    """
+    return GhepNguon.tu_thu_muc(duong_dan).ghep()
