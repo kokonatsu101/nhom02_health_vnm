@@ -65,6 +65,13 @@ class VeBieuDo:
         self._thiet_lap = self._ch.tham_so("bieu_do")
         self._kiem_tra_cau_hinh()
 
+    def __repr__(self) -> str:
+        """Bieu dien ngan gon bo ve: so hinh va doi tuong phan tich."""
+        return (
+            f"VeBieuDo(so_hinh={len(self._thiet_lap['ten_tep'])}, "
+            f"phan_tich={self._phan_tich!r})"
+        )
+
     @classmethod
     def tu_tep_cau_hinh(
         cls,
@@ -338,6 +345,13 @@ class VeBieuDo:
         truc_daly.set_title("DALY chuẩn hóa tuổi — tất cả nguyên nhân")
         truc_daly.set_ylabel(ts.don_vi_daly)
 
+        # De 6.2: truc khong bat dau tu 0 thi phai ghi ro tren hinh.
+        for truc in (truc_tuoi, truc_daly):
+            if truc.get_ylim()[0] > 0:
+                truc.set_ylabel(
+                    truc.get_ylabel() + "\n(trục không bắt đầu từ 0)"
+                )
+
         for truc in (truc_tuoi, truc_daly):
             self._truc_nam(truc)
             truc.legend(title="Giới tính")
@@ -559,15 +573,17 @@ class VeBieuDo:
                         zorder=3,
                     )
 
-            for _, dong in nhom.loc[chon].iterrows():
-                if pd.notna(dong["thay_doi_tuoi_tho"]):
-                    truc.annotate(
-                        str(int(dong[ts.cot_nam])),
-                        (dong[ts.cot_nam], dong["thay_doi_tuoi_tho"]),
-                        xytext=(4, 7),
-                        textcoords="offset points",
-                        fontsize=8,
-                    )
+            # Nhan nam xen ke tren/duoi de hai nam lien nhau khong de chu.
+            cac_dong = nhom.loc[chon].dropna(subset=["thay_doi_tuoi_tho"])
+            for thu_tu, (_, dong) in enumerate(cac_dong.iterrows()):
+                truc.annotate(
+                    str(int(dong[ts.cot_nam])),
+                    (dong[ts.cot_nam], dong["thay_doi_tuoi_tho"]),
+                    xytext=(0, 8 if thu_tu % 2 == 0 else -14),
+                    textcoords="offset points",
+                    ha="center",
+                    fontsize=8,
+                )
 
             truc.set_title(self._nhan_gioi(gioi))
             self._truc_nam(truc)
@@ -1023,7 +1039,10 @@ class VeBieuDo:
             Line2D([], [], marker="X", linestyle="none",
                    markerfacecolor="0.3", markeredgecolor="black",
                    markersize=10,
-                   label="Tuổi thọ tăng chậm dù chi tăng, đồng thời DALY giảm chậm"),
+                   label=(
+                       "Tuổi thọ tăng chậm dù chi tăng, "
+                       "đồng thời DALY giảm chậm"
+                   )),
             Line2D([], [], color="black", linestyle="--", linewidth=1,
                    label=f"Ngưỡng tuổi thọ tăng chậm (P{q_tuoi * 100:g})"),
             Line2D([], [], color="dimgray", linestyle=":", linewidth=1.3,
@@ -1104,7 +1123,7 @@ class VeBieuDo:
             finally:
                 hinh.clear()
 
-            NHAT_KY.info("Da luu hinh %s", tep)
+            NHAT_KY.info("Da luu hinh %s", tep.name)
             cac_tep.append(tep)
 
         return cac_tep
