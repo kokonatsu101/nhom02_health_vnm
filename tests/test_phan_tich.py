@@ -195,10 +195,166 @@ def test_tra_loi_cau_hoi_mau_so_dong_gop_bang_khong(
     assert ket["nhom_benh_dong_gop_lon_nhat_nam"] is None
     assert ket["nhom_benh_dong_gop_lon_nhat_nu"] is None
 
-def test_he_so_chi_y_te_co_gia_tri_khi_chua_dieu_chinh_gia(api, bang_phan_tich):
+
+def test_phan_tich_khong_sua_dau_vao(
+    cau_hinh_mau,
+    bang_phan_tich,
+):
+    """Khoi tao va tinh thay doi khong sua bang goc."""
+    truoc = bang_phan_tich.copy(deep=True)
+
+    pt = tao_phan_tich(bang_phan_tich)
+    pt.tinh_thay_doi()
+
+    pd.testing.assert_frame_equal(truoc, bang_phan_tich)
+
+
+def test_chi_tieu_chung_khac_nhau_giua_hai_gioi_bao_loi(
+    cau_hinh_mau,
+    loi,
+    bang_phan_tich,
+):
+    """Mot nam khong duoc co hai gia tri chi toan quoc."""
+    bang = bang_phan_tich.copy()
+    mat_na = bang["nam"].eq(2001) & bang["gioi_tinh"].eq("nu")
+    bang.loc[mat_na, "chi_y_te_cong_binh_quan_usd"] += 1
+
+    with pytest.raises(loi.LoiDuAn, match="khong nhat quan"):
+        tao_phan_tich(bang)
+
+
+def test_tuoi_tho_khac_nhau_giua_nhom_benh_bao_loi(
+    cau_hinh_mau,
+    loi,
+    bang_phan_tich,
+):
+    """Tuoi tho cua mot nam-gioi khong phu thuoc nhom benh."""
+    bang = bang_phan_tich.copy()
+    bang.loc[bang.index[0], "tuoi_tho"] += 1
+
+    with pytest.raises(loi.LoiDuAn, match="khong nhat quan"):
+        tao_phan_tich(bang)
+
+
+def test_bang_nghien_cuu_trung_khoa_bao_loi(
+    cau_hinh_mau,
+    loi,
+    bang_phan_tich,
+):
+    """Bang nghien cuu phai duy nhat theo nam-gioi-nhom benh."""
+    bang = pd.concat(
+        [bang_phan_tich, bang_phan_tich.iloc[[0]]],
+        ignore_index=True,
+    )
+
+    with pytest.raises(loi.LoiDuAn):
+        tao_phan_tich(bang)
+
+
+def test_tinh_thay_doi_mot_dong_moi_nam_gioi(
+    cau_hinh_mau,
+    bang_phan_tich,
+):
+    """Khong tao nhieu diem tuoi tho do lap theo nhom benh."""
+    thay = tao_phan_tich(bang_phan_tich).tinh_thay_doi()
+
+    assert len(thay) == 6
+    assert not thay.duplicated(["nam", "gioi_tinh"]).any()
+
+
+def test_nam_dau_khong_bi_dien_thay_doi_bang_khong(
+    cau_hinh_mau,
+    bang_phan_tich,
+):
+    """Khong co nam nen thi thay doi nam dau phai la thieu."""
+    thay = tao_phan_tich(bang_phan_tich).tinh_thay_doi()
+    dau = thay.loc[thay["nam"].eq(2000)]
+
+    assert dau["thay_doi_tuoi_tho"].isna().all()
+    assert dau["thay_doi_daly_chuan_hoa"].isna().all()
+    assert dau["thay_doi_chi_y_te_cong_phan_tich"].isna().all()
+
+
+def test_ty_le_tang_chi_y_te_tinh_dung(
+    cau_hinh_mau,
+    bang_phan_tich,
+):
+    """10 -> 12 -> 15 tuong ung ty le 0.2 va 0.25."""
+    thay = tao_phan_tich(bang_phan_tich).tinh_thay_doi()
+    cot = "ty_le_thay_doi_chi_y_te_cong_phan_tich"
+
+    assert thay.loc[thay["nam"].eq(2001), cot].tolist() == pytest.approx(
+        [0.2, 0.2]
+    )
+    assert thay.loc[thay["nam"].eq(2002), cot].tolist() == pytest.approx(
+        [0.25, 0.25]
+    )
+
+
+def test_so_sanh_khong_dem_nam_thieu_daly(
+    cau_hinh_mau,
+    bang_phan_tich,
+):
+    """Mau so ty le dong thoi chi tinh nam du du lieu doi chieu."""
+    pt = tao_phan_tich(bang_phan_tich)
+    dau = pt.danh_dau_nam_tang_it(pt.tinh_thay_doi())
+
+    chon = dau["tang_cham_du_chi_tang"]
+    assert chon.any()
+    dau.loc[chon, "thay_doi_daly_chuan_hoa"] = float("nan")
+
+    ket = pt.so_sanh_ganh_nang(dau)
+
+    assert ket["so_nam_tang_cham"].eq(0).all()
+    assert ket["ty_le_dong_thoi"].isna().all()
+
+
+def test_dong_gop_loc_nam_van_giu_nam_nen(
+    cau_hinh_mau,
+    bang_phan_tich,
+):
+    """Truyen nam duoc chon khong lam mat du lieu nam truoc."""
+    pt = tao_phan_tich(bang_phan_tich)
+    dau = pt.danh_dau_nam_tang_it(pt.tinh_thay_doi())
+    chon = dau.loc[dau["tang_cham_du_chi_tang"]].copy()
+
+    assert not chon.empty
+    ket = pt.dong_gop_nhom_benh(chon, ["nam"])
+
+    khoa = ["gioi_tinh", "nam"]
+    assert set(ket[khoa].itertuples(index=False, name=None)) == set(
+        chon[khoa].itertuples(index=False, name=None)
+    )
+    assert ket["so_nam"].eq(1).all()
+    assert ket["dong_gop_nhom_benh"].notna().all()
+
+
+def test_he_so_chi_y_te_co_khoa_va_dung_gia_tri(
+    api,
+    bang_phan_tich,
+):
+    """Kiem tra khoa bat buoc va he so cuoi/dau, khong bo qua khoa thieu.
+
+    Ten khoa hien tai co hau to 'thuc' de tuong thich code cu.
+    Khi dieu_chinh_gia=False, gia tri nay duoc tinh tu chi gia hien hanh.
+    """
     ket = api.tra_loi_cau_hoi(bang_phan_tich)
+
     assert ket["chi_y_te_da_quy_ve_gia_co_dinh"] is False
+    assert ket["co_so_gia_chi_y_te"] == "gia_hien_hanh"
+
     for gioi in ("nam", "nu"):
         khoa = f"he_so_chi_y_te_cong_thuc_{gioi}"
-        if khoa in ket:
-            assert ket[khoa] is not None
+        assert khoa in ket
+        assert ket[khoa] == pytest.approx(1.5)
+
+
+def test_tham_so_phan_tich_phan_vi_ngoai_khoang(cau_hinh_mau, loi):
+    """Phan vi bang 1 phai bao CauHinhError ngay khi tao tham so."""
+    import dataclasses
+
+    mod = import_module("chi_tieu_y_te.phan_tich")
+    ts = mod.ThamSoPhanTich.tu_cau_hinh(cau_hinh_mau)
+
+    with pytest.raises(loi.CauHinhError):
+        dataclasses.replace(ts, phan_vi_nguong=1.0)
