@@ -18,6 +18,8 @@ class CauHinh:
 
     TEN_TEP_MAC_DINH = "cau_hinh.yaml"
     DPI_TOI_THIEU = 150
+    SO_HINH = 5
+
     CAC_MUC_BAT_BUOC = (
         "du_an", "duong_dan", "nguon", "tham_so", "cot", "doi_ten_cot",
         "chi_so_who", "loc_gbd", "chuan_hoa_danh_muc", "gia_tri_thieu",
@@ -86,17 +88,32 @@ class CauHinh:
 
     @staticmethod
     def tim_thu_muc_goc() -> Path:
-        """Tra ve goc kho theo cau truc src/chi_tieu_y_te/cau_hinh.py."""
+        """Tim goc kho theo cau truc src/chi_tieu_y_te/cau_hinh.py.
+
+        Tra ve:
+            Thu muc goc kho ma (cha cua thu muc src).
+        """
         return Path(__file__).resolve().parents[2]
 
     @classmethod
     def dat_hien_hanh(cls, cau_hinh: CauHinh | None) -> None:
-        """Dat cau hinh dung chung; None de huy."""
+        """Dat cau hinh dung chung cho cac ham cong khai.
+
+        Tham so:
+            cau_hinh: cau hinh can dung; None de huy cau hinh hien hanh.
+        """
         cls._hien_hanh = cau_hinh
 
     @classmethod
     def mac_dinh(cls) -> CauHinh:
-        """Tra ve cau hinh hien hanh hoac doc tep mac dinh."""
+        """Lay cau hinh hien hanh, neu chua co thi doc tep mac dinh.
+
+        Tra ve:
+            Doi tuong CauHinh dang dung.
+
+        Ngoai le:
+            CauHinhError: khi tep mac dinh khong doc duoc hoac sai.
+        """
         return cls._hien_hanh if cls._hien_hanh is not None else cls.tu_tep()
 
     @property
@@ -149,43 +166,149 @@ class CauHinh:
         return hashlib.sha256(chuoi.encode("utf-8")).hexdigest()
 
     def duong_dan(self, ten: str) -> Path:
-        """Tra ve duong dan theo ten trong muc duong_dan."""
+        """Lay duong dan day du theo ten trong muc duong_dan.
+
+        Tham so:
+            ten: khoa trong muc duong_dan, vi du raw, hinh, tom_tat.
+
+        Tra ve:
+            Duong dan tinh tu thu muc goc.
+
+        Ngoai le:
+            CauHinhError: khi khong co khoa ten.
+        """
         return self._thu_muc_goc / self._lay("duong_dan", ten)
 
+    def duong_dan_tuong_doi(self, duong_dan: str | Path) -> str:
+        """Doi duong dan sang dang tuong doi de ghi nhat ky.
+
+        Tham so:
+            duong_dan: duong dan tuyet doi hoac tuong doi.
+
+        Tra ve:
+            Chuoi duong dan tinh tu thu muc goc (dau /); neu nam ngoai
+            kho thi chi tra ve ten tep.
+        """
+        tep = Path(duong_dan)
+        if not tep.is_absolute():
+            tep = self._thu_muc_goc / tep
+        tep = tep.resolve()
+        if tep.is_relative_to(self._thu_muc_goc):
+            return tep.relative_to(self._thu_muc_goc).as_posix()
+        return tep.name
+
     def nguon(self, ten: str) -> dict[str, Any]:
-        """Tra ve ban sao mo ta nguon."""
+        """Lay ban sao mo ta mot nguon.
+
+        Tham so:
+            ten: khoa nguon, vi du gbd, who, chi_so_gia.
+
+        Tra ve:
+            Tu dien mo ta nguon (ten, loai, duong_dan, ...).
+
+        Ngoai le:
+            CauHinhError: khi khong co nguon ten.
+        """
         return copy.deepcopy(self._lay("nguon", ten))
 
     def duong_dan_nguon(self, ten: str) -> Path:
-        """Tra ve duong dan day du cua tep nguon."""
+        """Lay duong dan day du cua tep nguon.
+
+        Tham so:
+            ten: khoa nguon.
+
+        Tra ve:
+            Duong dan tep nguon tinh tu thu muc goc.
+
+        Ngoai le:
+            CauHinhError: khi khong co nguon ten.
+        """
         return self._thu_muc_goc / self.nguon(ten)["duong_dan"]
 
     def tham_so(self, ten: str) -> Any:
-        """Tra ve ban sao tham so theo ten."""
+        """Lay ban sao mot tham so trong muc tham_so.
+
+        Tham so:
+            ten: ten tham so, vi du phan_vi_tang_it.
+
+        Tra ve:
+            Gia tri tham so.
+
+        Ngoai le:
+            CauHinhError: khi khong co tham so ten.
+        """
         return copy.deepcopy(self._lay("tham_so", ten))
 
     def cot_bat_buoc(self, ten_bang: str) -> list[str]:
-        """Tra ve danh sach cot cua bang."""
+        """Lay danh sach cot bat buoc cua mot bang.
+
+        Tham so:
+            ten_bang: khoa trong muc cot, vi du gbd, who, phan_tich.
+
+        Tra ve:
+            Danh sach ten cot.
+
+        Ngoai le:
+            CauHinhError: khi khong co khoa ten_bang.
+        """
         return list(self._lay("cot", ten_bang))
 
     def doi_ten_cot(self, ten_bang: str) -> dict[str, str]:
-        """Tra ve anh xa doi ten cot."""
+        """Lay anh xa doi ten cot cua mot nguon.
+
+        Tham so:
+            ten_bang: khoa nguon trong muc doi_ten_cot.
+
+        Tra ve:
+            Tu dien {ten_cot_goc: ten_cot_moi}.
+
+        Ngoai le:
+            CauHinhError: khi khong co khoa ten_bang.
+        """
         return dict(self._lay("doi_ten_cot", ten_bang))
 
     def chi_so_who(self) -> dict[str, str]:
-        """Tra ve anh xa ten bien sang ma WHO."""
+        """Lay anh xa ten bien phan tich sang ma chi so WHO.
+
+        Tra ve:
+            Tu dien {ten_bien: ma_chi_so_who}.
+        """
         return dict(self._du_lieu["chi_so_who"])
 
     def loc_gbd(self) -> dict[str, str]:
-        """Tra ve dieu kien chon GBD cho phan tich."""
+        """Lay dieu kien chon ban ghi GBD cho phan tich.
+
+        Tra ve:
+            Tu dien {ten_cot: gia_tri_can_chon}.
+        """
         return dict(self._du_lieu["loc_gbd"])
 
     def chuan_hoa_danh_muc(self, ten_cot: str) -> dict[str, str]:
-        """Tra ve quy tac chuan hoa mot cot."""
+        """Lay quy tac chuan hoa danh muc cua mot cot.
+
+        Tham so:
+            ten_cot: ten cot, vi du gioi_tinh, nhom_benh.
+
+        Tra ve:
+            Tu dien {nhan_goc: nhan_chuan}.
+
+        Ngoai le:
+            CauHinhError: khi khong co quy tac cho ten_cot.
+        """
         return dict(self._lay("chuan_hoa_danh_muc", ten_cot))
 
     def nhan_bieu_do(self, ten: str) -> str:
-        """Tra ve nhan bieu do."""
+        """Lay mot nhan dung tren bieu do.
+
+        Tham so:
+            ten: khoa trong muc nhan_bieu_do.
+
+        Tra ve:
+            Chuoi nhan.
+
+        Ngoai le:
+            CauHinhError: khi khong co khoa ten.
+        """
         return self._lay("nhan_bieu_do", ten)
 
     def kiem_tra_cho_phep_ghi(self, duong_dan: str | Path) -> Path:
@@ -318,7 +441,10 @@ class CauHinh:
 
         tep = [
             self.duong_dan(k).resolve()
-            for k in ("du_lieu_tho", "du_lieu_sach", "trang_thai", "tom_tat", "nhat_ky")
+            for k in (
+                "du_lieu_tho", "du_lieu_sach", "trang_thai",
+                "tom_tat", "nhat_ky",
+            )
         ]
         if len(set(tep)) != len(tep):
             raise self._loi("Cac tep dau ra bi trung.", "duong_dan")
@@ -399,7 +525,10 @@ class CauHinh:
                 raise self._loi("Phai la chuoi khong rong.", f"nguon.who.{ten}")
         gioi = set(self.chuan_hoa_danh_muc("gioi_tinh").values())
         if who["gioi_tinh_chung"] not in gioi:
-            raise self._loi("Nhan gioi chung chua duoc khai bao.", "nguon.who.gioi_tinh_chung")
+            raise self._loi(
+                "Nhan gioi chung chua duoc khai bao.",
+                "nguon.who.gioi_tinh_chung",
+            )
 
         self._anh_xa(who.get("loc", {}), "nguon.who.loc", cho_rong=True)
         cac_chi_so = self._du_lieu["chi_so_who"]
@@ -452,13 +581,22 @@ class CauHinh:
         if ts["nam_bat_dau"] > ts["nam_ket_thuc"]:
             raise self._loi("Khoang nam bi dao.", "tham_so.nam_bat_dau")
         if ts["so_nam_moi_giai_doan"] < 1:
-            raise self._loi("Do dai giai doan phai duong.", "tham_so.so_nam_moi_giai_doan")
+            raise self._loi(
+                "Do dai giai doan phai duong.",
+                "tham_so.so_nam_moi_giai_doan",
+            )
         if ts["dpi"] < self.DPI_TOI_THIEU or ts["so_chu_so_lam_tron"] < 0:
-            raise self._loi("DPI hoac so chu so lam tron khong hop le.", "tham_so")
+            raise self._loi(
+                "DPI hoac so chu so lam tron khong hop le.", "tham_so"
+            )
 
         for ten in ("phan_vi_tang_it", "phan_vi_giam_it"):
             x = ts.get(ten)
-            if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 < x < 1:
+            if (
+                isinstance(x, bool)
+                or not isinstance(x, (int, float))
+                or not 0 < x < 1
+            ):
                 raise self._loi("Phan vi phai nam trong (0, 1).", f"tham_so.{ten}")
 
         x = ts.get("sai_so_mau_so")
@@ -466,7 +604,10 @@ class CauHinh:
             isinstance(x, bool) or not isinstance(x, (int, float))
             or not 0 < x < float("inf")
         ):
-            raise self._loi("Sai so phai la so huu han duong.", "tham_so.sai_so_mau_so")
+            raise self._loi(
+                "Sai so phai la so huu han duong.",
+                "tham_so.sai_so_mau_so",
+            )
         if not isinstance(ts.get("dieu_chinh_gia"), bool):
             raise self._loi("Phai la boolean.", "tham_so.dieu_chinh_gia")
 
@@ -480,24 +621,47 @@ class CauHinh:
         if not set(ts["gioi_tinh_ve"]).issubset(
             set(self.chuan_hoa_danh_muc("gioi_tinh").values())
         ):
-            raise self._loi("Gioi tinh chua duoc chuan hoa.", "tham_so.gioi_tinh_ve")
+            raise self._loi(
+                "Gioi tinh chua duoc chuan hoa.", "tham_so.gioi_tinh_ve"
+            )
         if ts.get("nhom_benh_tong") not in self.chuan_hoa_danh_muc("nhom_benh").values():
-            raise self._loi("Nhom tong khong hop le.", "tham_so.nhom_benh_tong")
+            raise self._loi(
+                "Nhom tong khong hop le.", "tham_so.nhom_benh_tong"
+            )
 
         if "bieu_do" in ts:
             muc = ts["bieu_do"]
             if not isinstance(muc, dict):
                 raise self._loi("Phai la tu dien.", "tham_so.bieu_do")
-            self._ds_chuoi(muc.get("ten_tep"), "tham_so.bieu_do.ten_tep")
-            if len(muc["ten_tep"]) != 4:
-                raise self._loi("Can bon ten hinh.", "tham_so.bieu_do.ten_tep")
-            for ten in muc["ten_tep"]:
+
+            khoa_ten = "tham_so.bieu_do.ten_tep"
+            self._ds_chuoi(muc.get("ten_tep"), khoa_ten)
+            ten_tep = muc["ten_tep"]
+
+            if len(ten_tep) != self.SO_HINH:
+                raise self._loi(
+                    f"Can dung {self.SO_HINH} ten hinh.", khoa_ten
+                )
+
+            if len({ten.casefold() for ten in ten_tep}) != len(ten_tep):
+                raise self._loi(
+                    "Ten hinh bi trung khi khong phan biet hoa thuong.",
+                    khoa_ten,
+                )
+
+            for ten in ten_tep:
                 if (
-                    Path(ten).name != ten or "\\" in ten
+                    Path(ten).name != ten
+                    or "\\" in ten
+                    or "\x00" in ten
                     or PureWindowsPath(ten).drive
                     or Path(ten).suffix.lower() != ".png"
                 ):
-                    raise self._loi("Ten hinh phai la ten tep PNG.", "tham_so.bieu_do.ten_tep")
+                    raise self._loi(
+                        "Ten hinh phai la ten tep PNG, khong kem duong dan.",
+                        khoa_ten,
+                    )
+
             for ten in ("nhan_gioi_tinh", "nhan_nhom_benh"):
                 self._anh_xa(muc.get(ten), f"tham_so.bieu_do.{ten}")
 

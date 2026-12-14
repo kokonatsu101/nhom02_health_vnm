@@ -64,6 +64,11 @@ class DieuPhoi:
         self._cau_hinh = cau_hinh
         self._trang_thai: dict[str, Any] = {}
 
+    def __repr__(self) -> str:
+        """Bieu dien ngan gon: cau hinh va cac giai doan da xong."""
+        da_xong = list(self._trang_thai.get("giay", {}))
+        return f"DieuPhoi(cau_hinh={self._cau_hinh!r}, da_xong={da_xong})"
+
     def chay(self, giai_doan: str) -> None:
         """Chay mot giai doan hoac toan bo quy trinh.
 
@@ -176,7 +181,7 @@ class DieuPhoi:
             if not tep.is_file():
                 if nguon["bat_buoc"]:
                     raise NguonDuLieuError("Khong tim thay tep nguon.", tep=tep)
-                NHAT_KY.warning("[nap] bo qua nguon tuy chon khong co: %s", tep)
+                # Lop nap ghi canh bao bo qua nguon tuy chon vao nhat ky.
                 continue
             cac_nguon.append({
                 khoa: nguon[khoa]

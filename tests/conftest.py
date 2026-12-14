@@ -1,7 +1,8 @@
-"""Cac fixture dung chung, khong phu thuoc du lieu that."""
+"""Cac fixture dung chung, khong doc hai dataset that cua du an."""
 
 from __future__ import annotations
 
+import sys
 from importlib import import_module
 from pathlib import Path
 
@@ -10,16 +11,31 @@ import pytest
 import yaml
 
 
-@pytest.fixture
-def cau_hinh_mau(monkeypatch, tmp_path):
-    """Tao cau hinh rieng cho moi test va dat lam cau hinh hien hanh."""
-    goc_du_an = Path(__file__).resolve().parents[1]
-    monkeypatch.syspath_prepend(str(goc_du_an / "src"))
+# Phai them src ngay khi pytest doc conftest.py.
+# Neu doi den luc fixture chay thi cac import o dau test_nap.py
+# da xay ra truoc do.
+GOC_DU_AN = Path(__file__).resolve().parents[1]
+THU_MUC_SRC = str(GOC_DU_AN / "src")
 
+if THU_MUC_SRC not in sys.path:
+    sys.path.insert(0, THU_MUC_SRC)
+
+
+@pytest.fixture
+def noi_dung_yaml():
+    """Doc mot ban cau hinh moi cho moi test."""
+    tep = GOC_DU_AN / "cau_hinh.yaml"
+    return yaml.safe_load(tep.read_text(encoding="utf-8-sig"))
+
+
+@pytest.fixture
+def cau_hinh_mau(monkeypatch, tmp_path, noi_dung_yaml):
+    """Tao cau hinh rieng va dat lam cau hinh hien hanh.
+
+    Monkeypatch tu khoi phuc cau hinh hien hanh sau moi test.
+    """
     CauHinh = import_module("chi_tieu_y_te.cau_hinh").CauHinh
-    du_lieu = yaml.safe_load(
-        (goc_du_an / "cau_hinh.yaml").read_text(encoding="utf-8-sig")
-    )
+    du_lieu = noi_dung_yaml
 
     du_lieu["tham_so"].update({
         "nam_bat_dau": 2000,
@@ -29,6 +45,7 @@ def cau_hinh_mau(monkeypatch, tmp_path):
         "nam_loai_tru": [],
         "dieu_chinh_gia": False,
     })
+
     du_lieu["nguon"]["gbd"]["duong_dan"] = "data/raw/gbd.csv"
     du_lieu["nguon"]["who"]["duong_dan"] = "data/raw/who.csv"
     du_lieu["nguon"]["chi_so_gia"]["bat_buoc"] = False
@@ -40,19 +57,19 @@ def cau_hinh_mau(monkeypatch, tmp_path):
 
 @pytest.fixture
 def api(cau_hinh_mau):
-    """Tra ve goi cong khai cua du an."""
+    """Tra ve goi cong khai voi cau hinh mau da duoc thiet lap."""
     return import_module("chi_tieu_y_te")
 
 
 @pytest.fixture
 def loi(cau_hinh_mau):
-    """Tra ve mo-dun cac lop ngoai le."""
+    """Tra ve mo-dun ngoai le cua chuong trinh."""
     return import_module("chi_tieu_y_te.lop_co_so")
 
 
 @pytest.fixture
 def bang_phan_tich():
-    """Doc bang rong gia lap co tong DALY bang tong ba nhom."""
+    """Doc bang nghien cuu gia lap co tong DALY bang tong ba nhom."""
     tep = (
         Path(__file__).resolve().parent
         / "du_lieu_mau"
@@ -63,7 +80,7 @@ def bang_phan_tich():
 
 @pytest.fixture
 def bang_lam_sach():
-    """Doc bang dai nho co mot ban ghi trung va mot Numeric thieu."""
+    """Doc bang dai mau, giu dang chuoi de kiem thu lam sach."""
     tep = (
         Path(__file__).resolve().parent
         / "du_lieu_mau"
@@ -74,7 +91,11 @@ def bang_lam_sach():
 
 @pytest.fixture
 def kho_raw(cau_hinh_mau, bang_phan_tich):
-    """Tao hai CSV nguon trong thu muc tam tu du lieu mau gia lap."""
+    """Tao hai CSV nguon trong thu muc tam.
+
+    GBD co them mot dong ngoai pham vi va mot ban sao.
+    WHO co them chi so dang chu va mot ban sao.
+    """
     ch = cau_hinh_mau
     raw = ch.duong_dan("raw")
     raw.mkdir(parents=True, exist_ok=True)
@@ -136,6 +157,7 @@ def kho_raw(cau_hinh_mau, bang_phan_tich):
     gbd.to_csv(ch.duong_dan_nguon("gbd"), index=False)
 
     def dong_who(nam, ma, ten, numeric, value, gioi_tinh=None):
+        """Tao ban ghi WHO voi day du cac cot nguon."""
         return {
             "GHO (CODE)": ma,
             "GHO (DISPLAY)": ten,
