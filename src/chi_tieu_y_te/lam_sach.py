@@ -11,15 +11,16 @@ import pandas as pd
 
 from .cau_hinh import CauHinh
 from .lop_co_so import (
-    BangRongError, 
-    CotRongError, 
-    LoiDuAn, 
+    BangRongError,
+    CotRongError,
+    LoiDuAn,
     ThieuCotError,
     CauHinhError,
 )
 
 NHAT_KY = logging.getLogger(__name__)
 KHOA_COT_SO_SANH = "cot_so_sanh_khong_phan_biet_hoa_thuong"
+
 
 def _yeu_cau_cot(df: pd.DataFrame, cac_cot: list[str]) -> None:
     """Kiem tra bang co du cac cot can thiet
@@ -34,6 +35,7 @@ def _yeu_cau_cot(df: pd.DataFrame, cac_cot: list[str]) -> None:
     thieu = [cot for cot in cac_cot if cot not in df.columns]
     if thieu:
         raise ThieuCotError(thieu)
+
 
 def _chuan_bi_chuoi(df: pd.DataFrame, gia_tri_thieu: list[str]) -> pd.DataFrame:
     """Cat khoang trang o cac cot chuoi va doi ky hieu thieu thanh pd.NA
@@ -60,6 +62,7 @@ def _chuan_bi_chuoi(df: pd.DataFrame, gia_tri_thieu: list[str]) -> pd.DataFrame:
             )
     return ket
 
+
 def _rut_gon_nhan(cot: pd.Series) -> pd.Series:
     """Doi cot sang kieu string, gop khoang trang lien tiep va cat hai dau
 
@@ -70,6 +73,7 @@ def _rut_gon_nhan(cot: pd.Series) -> pd.Series:
         Cot kieu string cung chi so; o thieu van la thieu
     """
     return cot.astype("string").str.replace(r"\s+", " ", regex=True).str.strip()
+
 
 def _doc_so(cot: pd.Series, la_nam: bool = False) -> pd.Series:
     """Doc mot cot thanh so thuc; o khong doc duoc thanh NaN
@@ -98,6 +102,7 @@ def _doc_so(cot: pd.Series, la_nam: bool = False) -> pd.Series:
         so = so.where(so.mod(1).eq(0) & so.between(1, 9999))
     return so.astype("float64")
 
+
 def _chuan_hoa_giu_nhan(cot: pd.Series, quy_tac: dict[str, str]) -> pd.Series:
     """Doi nhan theo quy tac, khong phan biet hoa thuong va khoang trang
 
@@ -123,6 +128,7 @@ def _chuan_hoa_giu_nhan(cot: pd.Series, quy_tac: dict[str, str]) -> pd.Series:
     moi = chuoi.str.casefold().map(tra)
     return moi.where(moi.notna(), chuoi)
 
+
 def _chuan_gia_tri_da_biet(cot: pd.Series, gia_tri: str) -> pd.Series:
     """Viet lai dung mot gia tri da biet neu o khop khong phan biet hoa thuong
 
@@ -138,6 +144,7 @@ def _chuan_gia_tri_da_biet(cot: pd.Series, gia_tri: str) -> pd.Series:
     chuoi = _rut_gon_nhan(cot)
     khop = chuoi.str.casefold().eq(str(gia_tri).casefold()).fillna(False)
     return chuoi.mask(khop, str(gia_tri))
+
 
 def _dem_doi(truoc: pd.Series, sau: pd.Series) -> int:
     """Dem so o co gia tri khac nhau giua hai cot (so sanh dang chuoi)
@@ -155,6 +162,7 @@ def _dem_doi(truoc: pd.Series, sau: pd.Series) -> int:
     moi = sau.astype("string")
     bang_nhau = cu.eq(moi).fillna(False) | (cu.isna() & moi.isna())
     return int((~bang_nhau).sum())
+
 
 def _cac_cot_so_sanh(ch: CauHinh, nguon: str) -> list[str]:
     """Lay danh sach cot so sanh khong phan biet hoa thuong cua mot nguon
@@ -178,6 +186,7 @@ def _cac_cot_so_sanh(ch: CauHinh, nguon: str) -> list[str]:
             cot=f"nguon.{nguon}.{KHOA_COT_SO_SANH}",
         )
     return cac_cot
+
 
 def _khoa_so_sanh_trung(df: pd.DataFrame, ch: CauHinh) -> pd.DataFrame:
     """Tao ban so sanh de nhan dien trung, chi chuan hoa nhung truong duoc quy dinh
@@ -232,6 +241,7 @@ def _khoa_so_sanh_trung(df: pd.DataFrame, ch: CauHinh) -> pd.DataFrame:
 
     return khoa
 
+
 def _doi_so(
     bang: pd.DataFrame,
     cot: str,
@@ -261,6 +271,7 @@ def _doi_so(
 
     bang[cot] = moi
     return int((goc.notna() & moi.isna()).sum())
+
 
 class LamSachNguon(ABC):
     """Giao dien chung cua bo lam sach mot nguon du lieu
@@ -321,6 +332,7 @@ class LamSachNguon(ABC):
         """Bieu dien ngan gon, vd 'LamSachGBD()'"""
         return f"{type(self).__name__}()"
 
+
 class LamSachGBD(LamSachNguon):
     """Chuan hoa GBD, khong loai pham vi ngoai cau hoi nghien cuu"""
 
@@ -331,7 +343,15 @@ class LamSachGBD(LamSachNguon):
         cot: pd.Series,
         quy_tac: dict[str, str],
     ) -> pd.Series:
-        """Chuan hoa nhan da biet, giu nhan benh khac"""
+        """Chuan hoa nhan nhom benh da biet, giu nhan benh khac.
+
+        Tham so:
+            cot: cot nhom_benh can chuan hoa.
+            quy_tac: bang {nhan_goc: nhan_chuan} lay tu cau hinh.
+
+        Tra ve:
+            Cot moi cung chi so voi nhan da chuan hoa.
+        """
         return _chuan_hoa_giu_nhan(cot, quy_tac)
 
     def _xu_ly(self, ket: pd.DataFrame) -> pd.DataFrame:
@@ -370,6 +390,7 @@ class LamSachGBD(LamSachNguon):
             raise CotRongError("gia_tri_gbd")
         return ket
 
+
 class LamSachWHO(LamSachNguon):
     """Lam sach WHO, giu ca chi so so hoc va noi dung dang chu"""
 
@@ -380,12 +401,27 @@ class LamSachWHO(LamSachNguon):
         cot: pd.Series,
         quy_tac: dict[str, str],
     ) -> pd.Series:
-        """Chuan hoa nhan gioi da biet, giu nhan khac"""
+        """Chuan hoa nhan gioi tinh da biet, giu nhan khac.
+
+        Tham so:
+            cot: cot ma_chieu (vi du SEX_MLE) can chuan hoa.
+            quy_tac: bang {nhan_goc: nhan_chuan} lay tu cau hinh.
+
+        Tra ve:
+            Cot moi cung chi so voi nhan da chuan hoa.
+        """
         return _chuan_hoa_giu_nhan(cot, quy_tac)
 
     @staticmethod
     def lay_so_tu_chuoi(cot: pd.Series) -> pd.Series:
-        """Doc so truoc '['; noi dung khong doc duoc thanh NaN"""
+        """Doc so tu cot Value cua WHO, bo phan khoang bat dinh '[...]'.
+
+        Tham so:
+            cot: cot chuoi, vi du "68.2 [67-69]".
+
+        Tra ve:
+            Cot float64 cung chi so; noi dung khong doc duoc thanh NaN.
+        """
         return _doc_so(cot)
 
     def _xu_ly(self, ket: pd.DataFrame) -> pd.DataFrame:
@@ -435,6 +471,7 @@ class LamSachWHO(LamSachNguon):
             ket["gia_tri_so_who"] = ket["gia_tri_so_who"].fillna(tu_chuoi)
 
         return ket
+
 
 class QuyTrinhLamSach:
     """Lam sach theo nguon va thong ke cac thao tac da thuc hien"""
@@ -624,6 +661,8 @@ class QuyTrinhLamSach:
             f"QuyTrinhLamSach(gbd={self._bo_lam_sach['gbd']!r}, "
             f"who={self._bo_lam_sach['who']!r})"
         )
+
+
 def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     """Lam sach toan bo ban ghi nguon
 

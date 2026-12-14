@@ -1,348 +1,562 @@
 # TỪ ĐIỂN DỮ LIỆU
-Nhóm 02 – Chi y tế công, tuổi thọ và gánh nặng bệnh tật (DALY) ở Việt Nam, 2000–2023.
- 
-Tài liệu mô tả dữ liệu ở bốn mức: tệp nguồn, bảng thô sau khi nạp, bảng sạch và
-bảng nghiên cứu dùng trong phân tích. Mọi tên cột, nhãn và điều kiện lọc lấy từ `cau_hinh.yaml`
+
+**Nhóm 02 — Chi y tế công, tuổi thọ và gánh nặng bệnh tật tại Việt Nam, 2000–2023.**
+
+Tài liệu mô tả nguồn, bảng sau nạp, bảng sạch, bảng nghiên cứu,
+các biến dẫn xuất và kết quả đầu ra.
+
+Đường dẫn, ánh xạ cột, danh mục và điều kiện chọn chủ yếu lấy từ
+`cau_hinh.yaml`. Tên biến dẫn xuất được định nghĩa trong mã phân tích.
+
+Các số liệu quy mô và chất lượng là mốc nhóm đã ghi nhận.
+Khi dữ liệu hoặc cấu hình thay đổi, cần cập nhật theo lần chạy cuối.
 
 ## 1. Nguồn dữ liệu
 
-| Nguồn (`nguon`) | Tệp | Nhà cung cấp | Nội dung | Số dòng | Số cột gốc | Khoảng năm | Bắt buộc |
-|---|---|---|---|---|---|---|---|
-| `gbd` | `data/raw/IHME-GBD_2023_DATA-5f64631d-1.csv` (3,4 MB) | IHME, Global Burden of Disease 2023 | DALY của Việt Nam theo giới, 22 nhóm tuổi, 4 nhóm nguyên nhân, dạng Number và Rate | 17.544 | 18 | 1990–2023 (34 năm) | Có |
-| `who` | `data/raw/health_indicators_vnm.csv` (11,1 MB) | WHO Global Health Observatory | 631 mã chỉ số sức khoẻ của Việt Nam, có 42 loại chiều phân tách | 33.887 | 17 | 1961–2030 (67 năm khác nhau) | Có |
-| `chi_so_gia` | `data/external/chi_so_gia.csv` | Bảng tra ngoài (GDP deflator) | Chỉ số giá theo năm, cột `nam` và `chi_so_gia` | Chưa có tệp | 2 | – | Không |
+| Nguồn | Tệp | Nhà cung cấp | Nội dung | Số dòng | Số cột gốc | Khoảng năm |
+|---|---|---|---|---:|---:|---|
+| `gbd` | `data/raw/IHME-GBD_2023_DATA-5f64631d-1.csv` | IHME, GBD 2023 | DALY Việt Nam theo giới, tuổi, nguyên nhân và loại chỉ số | 17.544 | 18 | 1990–2023 |
+| `who` | `data/raw/health_indicators_vnm.csv` | WHO GHO | Chỉ tiêu sức khỏe và chi tiêu y tế Việt Nam | 33.887 | 17 | 1961–2030 |
+| `chi_so_gia` | `data/external/chi_so_gia.csv` | Nguồn cần xác định nếu sử dụng | Chỉ số giá theo năm | Chưa có tệp | 2 cột chuẩn | Chưa áp dụng |
 
-Ghi chú:
- 
-- Năm 2030 trong WHO là số dự báo hoặc mục tiêu của một số chỉ số, không phải số đo thực tế.
-- Khoảng năm nhỏ nhất – lớn nhất không có nghĩa mọi năm ở giữa đều có dữ liệu.
-- CSV gốc không bị chương trình sửa; `kiem_tra_cho_phep_ghi` chặn mọi lệnh ghi vào `data/raw` và `data/external`.
+Thông tin đã ghi nhận:
+- GBD: khoảng 3,4 MB, 34 năm, 22 nhóm tuổi, 4 nhóm nguyên nhân.
+- WHO: khoảng 11,1 MB, 631 mã chỉ tiêu, 42 loại chiều phân tách,
+  67 giá trị năm khác nhau.
+- GBD và WHO bắt buộc; chỉ số giá tùy chọn.
+
+Khoảng năm nhỏ nhất–lớn nhất không chứng minh mọi năm ở giữa đều có dữ liệu.
+
+Các bản ghi năm 2030 cần đối chiếu metadata để xác định dự báo,
+mục tiêu hay dạng thông tin khác; không tự coi là quan sát đã xảy ra.
+
+Đường dẫn tải chính xác, ngày tải và giấy phép được quản lý trong README.
+CSV nguồn không được chương trình sửa.
 
 ## 2. Các bảng trong quy trình
-| Bảng | Tệp | Số dòng × cột (lần chạy hiện tại) | Tạo bởi | Mô tả |
-|---|---|---|---|---|
-| Bảng thô | `data/interim/du_lieu_tho.csv` | 51.431 × 35 | `nap_du_lieu` | Xếp chồng GBD và WHO, thêm cột `nguon`, đã đổi tên cột, chưa đổi kiểu |
-| Bảng sạch | `data/processed/du_lieu_sach.csv` | 50.804 × 42 | `lam_sach` | Bảng dài, đã chuẩn hoá và loại trùng, giữ toàn bộ phạm vi nguồn |
-| Bảng nghiên cứu | Chỉ trong bộ nhớ | 288 × 8 | `ChuanBiPhanTich.tao` | Bảng rộng theo năm × giới × nhóm bệnh, 2000–2023 |
-| Bảng tổng hợp | `ket_qua/bang/b1_*.csv`, `b2_*.csv` | 12 và 72 dòng | `tong_hop` | Thống kê mô tả (mục 12) |
-| Tóm tắt | `ket_qua/tom_tat.json` | – | `chay.py` | Kết quả cuối (mục 13) |
- 
-Bảng sạch là bảng bản ghi nguồn dạng dài, có cột `nguon`:
- 
-- GBD được giữ đầy đủ năm, nhóm tuổi, nguyên nhân và loại chỉ số.
-- WHO được giữ đầy đủ các mã chỉ số trong tệp.
-- Bảng chỉ số giá được nạp nếu tệp có mặt.
-- Bước làm sạch không giới hạn bảng về phạm vi câu hỏi nghiên cứu; phần phân tích mới chọn phạm vi và ghép dữ liệu trong bộ nhớ.
- 
-Các cột không áp dụng cho một nguồn được để trống (ví dụ dòng WHO không có
-`gia_tri_gbd`). Những ô đó không được tính là khuyết tật của nguồn kia.
 
-## 3. Các cột dùng chung
-
-| Cột | Kiểu | Miền giá trị | Ý nghĩa |
+| Mức | Vị trí | Quy mô tham chiếu | Cách tạo |
 |---|---|---|---|
-| `nguon` | Chuỗi | `gbd`, `who`, `chi_so_gia` | Nguồn của bản ghi; tên cột này được dành riêng, tệp nguồn có cột trùng tên sẽ bị từ chối. |
-| `nam` | Số nguyên (Int64), có thể thiếu | 1 – 9999 | Năm đã chuyển kiểu; không bị giới hạn về 2000–2023 ở bước làm sạch. |
-| `nam_goc_nguon` | Theo đầu vào | – | Giá trị năm trước khi chuyển kiểu, dùng để đối chiếu. |
-| `gioi_tinh` | Chuỗi, có thể thiếu | `nam`, `nu`, `chung` | Giới tính đã chuẩn hoá. GBD lấy từ `sex_name`. WHO được điền từ `ma_chieu` khi `loai_chieu = SEX`; chỉ số WHO không phân giới để thiếu. |
- 
-Nhãn giới tính không có trong quy tắc được giữ nguyên để kiểm tra, không tự xoá bản ghi.
+| Bảng sau nạp | `data/interim/du_lieu_tho.csv` | 51.431 × 35 | `nap_du_lieu()` tạo bảng, `chay.py` ghi |
+| Bảng sạch | `data/processed/du_lieu_sach.csv` | 50.804 × 42 | `lam_sach()` tạo bảng, `chay.py` ghi |
+| Bảng nghiên cứu | Trong bộ nhớ | 288 × 8 | `ChuanBiPhanTich.tao()` |
+| Bảng tổng hợp | `ket_qua/bang/` | 12 và 72 dòng | `tong_hop()`, điều phối ghi |
+| Biểu đồ | `ket_qua/hinh/` | 5 PNG | `ve_bieu_do()` |
+| Tóm tắt | `ket_qua/tom_tat.json` | JSON | `chay.py` |
 
-## 4. Cột của nguồn GBD (dòng WHO để trống)
+Nạp dữ liệu:
+- Giữ mọi năm, tuổi, nguyên nhân và loại chỉ số GBD.
+- Giữ mọi chỉ tiêu và nội dung dạng chữ WHO.
+- Giữ các cột hằng.
+- Chưa chuyển số, loại trùng hoặc ghép bảng nghiên cứu theo khóa.
 
-| Cột | Cột gốc | Kiểu | Đơn vị / miền giá trị | Ý nghĩa |
-|---|---|---|---|---|
-| `ma_nhom_dan_so` | `population_group_id` | Số (mã) | 1 | Mã nhóm dân số. |
-| `ten_nhom_dan_so` | `population_group_name` | Chuỗi | `All Population` | Tên nhóm dân số. |
-| `ma_thuoc_do` | `measure_id` | Số (mã) | 2 | Mã thước đo. |
-| `ten_thuoc_do` | `measure_name` | Chuỗi | `DALYs (Disability-Adjusted Life Years)` | Tên thước đo, quyết định ý nghĩa giá trị. |
-| `ma_dia_diem` | `location_id` | Số (mã) | 20 | Mã địa điểm. |
-| `ten_dia_diem` | `location_name` | Chuỗi | `Viet Nam` | Tên địa điểm. |
-| `ma_gioi_tinh` | `sex_id` | Số (mã) | 1, 2, 3 | Mã giới tính của GBD. |
-| `gioi_tinh` | `sex_name` | Chuỗi | Male, Female, Both → `nam`, `nu`, `chung` | Xem mục 3. |
-| `ma_nhom_tuoi` | `age_id` | Số (mã) | – | Mã nhóm tuổi. |
-| `nhom_tuoi` | `age_name` | Chuỗi | 22 nhóm: `<5 years` … `95+ years`, `All ages`, `Age-standardized` | Nhóm tuổi; không chỉ gồm Age-standardized. |
-| `ma_nhom_benh` | `cause_id` | Số (mã) | 294, 295, 409, 687 | Mã nhóm nguyên nhân. |
-| `nhom_benh` | `cause_name` | Chuỗi | `tat_ca`, `truyen_nhiem`, `khong_lay`, `chan_thuong` (mục 9) | Nhóm nguyên nhân đã chuẩn hoá; nhãn khác được giữ. |
-| `ma_loai_chi_so` | `metric_id` | Số (mã) | 1, 3 | Mã loại chỉ số. |
-| `loai_chi_so` | `metric_name` | Chuỗi | `Number`, `Rate` | Number = số DALY tuyệt đối; Rate = DALY trên 100.000 dân. |
-| `gia_tri_gbd` | `val` | Số thực ≥ 0 | Theo `loai_chi_so` | Giá trị ước tính trung tâm. |
-| `can_duoi_gbd` | `lower` | Số thực ≥ 0 | Như trên | Cận dưới khoảng bất định 95%. |
-| `can_tren_gbd` | `upper` | Số thực ≥ 0 | Như trên | Cận trên khoảng bất định 95%. |
- 
-Ghi chú:
- 
-- `ten_nhom_dan_so`, `ten_thuoc_do`, `ten_dia_diem` và các mã đi kèm chỉ có một giá trị trong tệp (khai báo ở `nguon.gbd.cot_hang_so`).
-- Đơn vị của giá trị và các cận phụ thuộc thước đo, loại chỉ số và nhóm tuổi. Không mặc định mọi dòng GBD là DALY chuẩn hoá tuổi trên 100.000 dân.
-- Các cột mã là định danh, không phải số đo để tính trung bình.
-- Không cộng dòng Number với dòng Rate, cũng không cộng nhóm `tat_ca` với ba nhóm thành phần của nó.
+Bảng sạch vẫn giữ phạm vi nguồn. Phân tích mới chọn 2000–2023
+và các chỉ tiêu cần dùng.
 
-## 5. Cột của nguồn WHO (dòng GBD để trống)
- 
-| Cột | Cột gốc | Kiểu | Đơn vị / miền giá trị | Ý nghĩa |
-|---|---|---|---|---|
-| `ma_chi_so_who` | `GHO (CODE)` | Chuỗi | 631 mã | Mã chỉ số WHO; giữ mọi mã trong nguồn. |
-| `ten_chi_so_who` | `GHO (DISPLAY)` | Chuỗi | – | Tên chỉ số. |
-| `duong_dan_chi_so` | `GHO (URL)` | Chuỗi (URL) | – | Trang mô tả chỉ số. |
-| `nam` | `YEAR (DISPLAY)` | Số nguyên | 1961–2030 | Xem mục 3. |
-| `nam_bat_dau` | `STARTYEAR` | Số | – | Đầu kỳ báo cáo. |
-| `nam_ket_thuc` | `ENDYEAR` | Số | – | Cuối kỳ báo cáo. |
-| `ma_khu_vuc` | `REGION (CODE)` | Chuỗi | `WPR` | Mã khu vực WHO. |
-| `ten_khu_vuc` | `REGION (DISPLAY)` | Chuỗi | `Western Pacific` | Tên khu vực. |
-| `ma_quoc_gia` | `COUNTRY (CODE)` | Chuỗi | `VNM` | Mã quốc gia; dùng làm điều kiện lọc `nguon.who.loc`. |
-| `ten_quoc_gia` | `COUNTRY (DISPLAY)` | Chuỗi | `Viet Nam` | Tên quốc gia. |
-| `loai_chieu` | `DIMENSION (TYPE)` | Chuỗi, có thể thiếu | 42 loại, ví dụ `SEX`, `AGEGROUP`, `RESIDENCEAREATYPE` | Loại chiều phân tách; không chỉ có giới tính. |
-| `ma_chieu` | `DIMENSION (CODE)` | Chuỗi, có thể thiếu | Ví dụ `SEX_MLE`, `SEX_FMLE`, `SEX_BTSX` | Mã của chiều phân tách. |
-| `ten_chieu` | `DIMENSION (NAME)` | Chuỗi, có thể thiếu | – | Tên của chiều phân tách. |
-| `gia_tri_so_who` | `Numeric` | Số thực, có thể thiếu | Theo từng mã chỉ số | Giá trị số; nếu thiếu thì thử đọc từ Value. |
-| `gia_tri_chuoi_who` | `Value` | Chuỗi | Ví dụ `22.28`, `72.9 [69.9-75.9]`, `Yes`, `10 to 50` | Giá trị dạng hiển thị, giữ để bổ sung số hoặc đối chiếu. |
-| `can_duoi_who` | `Low` | Số thực, có thể thiếu | Như `gia_tri_so_who` | Cận dưới. |
-| `can_tren_who` | `High` | Số thực, có thể thiếu | Như `gia_tri_so_who` | Cận trên. |
+Ô không áp dụng cho một nguồn, ví dụ `gia_tri_gbd` ở dòng WHO,
+không phải khuyết tật của nguồn đó.
 
-Ghi chú:
- 
-- Đơn vị phụ thuộc từng mã chỉ số. Không lấy trung bình chung `gia_tri_so_who` giữa các chỉ số khác đơn vị.
-- Value có thể là chữ, khoảng hoặc biểu diễn khác. Không mặc định mọi Numeric trống đều là lỗi phải điền.
-- Khi Numeric thiếu, chương trình đọc số trước dấu `[` trong Value. Nếu không đọc được, Value vẫn được giữ và hàng không bị xoá.
+## 3. Kiểu dữ liệu và cột dùng chung
 
-## 6. Nhóm cột chỉ số giá (tuỳ chọn)
- 
-| Cột | Kiểu | Miền giá trị | Ý nghĩa |
+Kiểu trong tài liệu mô tả vai trò logic hoặc kiểu sau xử lý.
+
+Bộ nạp giữ giá trị dạng chuỗi/object. Khi đọc lại CSV, pandas có thể
+suy luận kiểu. Không phải mọi cột mã hoặc metadata đều được ép
+sang một dtype cố định.
+
+| Cột | Kiểu/miền | Ý nghĩa |
+|---|---|---|
+| `nguon` | Chuỗi: `gbd`, `who`, `chi_so_gia` | Nguồn bản ghi; tên dành riêng |
+| `nam` | `Int64`, có thể thiếu, 1–9999 | Năm sau chuyển kiểu, chưa giới hạn nghiên cứu ở bước làm sạch |
+| `nam_goc_nguon` | Theo đầu vào | Năm trước chuyển kiểu |
+| `gioi_tinh` | Chuỗi, có thể thiếu | Nhãn chuẩn `nam`, `nu`, `chung`; nhãn chưa có quy tắc có thể được giữ |
+
+GBD lấy giới từ `sex_name`.
+WHO chỉ suy giới từ `ma_chieu` khi loại chiều là `SEX`.
+Không diễn giải nơi cư trú, tuổi hoặc nhóm tài sản thành giới tính.
+
+## 4. Các cột GBD
+
+| Cột chuẩn | Cột gốc | Kiểu logic/miền | Ý nghĩa |
 |---|---|---|---|
-| `nam` | Số nguyên | – | Năm của chỉ số giá. |
-| `chi_so_gia` | Số thực > 0, có thể thiếu | – | Chỉ số giá (GDP deflator); giá trị ≤ 0 hoặc không đọc được thành thiếu. |
- 
-Có bảng giá không tự động có nghĩa chi tiêu đã được quy đổi. Phải kiểm tra
-đơn vị tiền tệ, nguồn chỉ số và phương pháp trước khi bật
-`tham_so.dieu_chinh_gia`. Lần chạy hiện tại không có tệp này và
-`dieu_chinh_gia: false`, nên mọi chi tiêu là giá hiện hành.
+| `ma_nhom_dan_so` | `population_group_id` | Mã, hiện có 1 | Nhóm dân số |
+| `ten_nhom_dan_so` | `population_group_name` | Chuỗi | Hiện là `All Population` |
+| `ma_thuoc_do` | `measure_id` | Mã, hiện có 2 | Thước đo |
+| `ten_thuoc_do` | `measure_name` | Chuỗi | Tên thước đo DALY |
+| `ma_dia_diem` | `location_id` | Mã, hiện có 20 | Địa điểm |
+| `ten_dia_diem` | `location_name` | Chuỗi | Hiện là `Viet Nam` |
+| `ma_gioi_tinh` | `sex_id` | Mã: 1, 2, 3 | Giới tính GBD |
+| `gioi_tinh` | `sex_name` | Chuỗi | Giới tính được chuẩn hóa |
+| `ma_nhom_tuoi` | `age_id` | Mã | Nhóm tuổi |
+| `nhom_tuoi` | `age_name` | Chuỗi | Tuổi cụ thể, `All ages`, `Age-standardized` |
+| `ma_nhom_benh` | `cause_id` | Mã: 294, 295, 409, 687 | Nhóm nguyên nhân |
+| `nhom_benh` | `cause_name` | Chuỗi | Nhóm nguyên nhân được chuẩn hóa |
+| `ma_loai_chi_so` | `metric_id` | Mã: 1, 3 | Loại chỉ số |
+| `loai_chi_so` | `metric_name` | `Number`, `Rate` | Số tuyệt đối hoặc tỷ suất |
+| `gia_tri_gbd` | `val` | Số thực không âm hoặc thiếu | Ước tính trung tâm |
+| `can_tren_gbd` | `upper` | Số thực không âm hoặc thiếu | Cận trên bất định |
+| `can_duoi_gbd` | `lower` | Số thực không âm hoặc thiếu | Cận dưới bất định |
+
+Trong tệp DALY:
+- `Number`: số DALY tuyệt đối.
+- `Rate`: DALY trên 100.000 dân.
+- `Age-standardized` và `Rate`: DALY chuẩn hóa tuổi trên 100.000 dân.
+
+Không cộng Number với Rate, tổng nguyên nhân với thành phần,
+Both với nam/nữ hoặc nhóm tổng tuổi với các nhóm tuổi con.
+
+Mã là định danh, không phải số đo để tính trung bình.
+Các cột hằng được giữ trong bản nạp hiện tại.
+
+## 5. Các cột WHO
+
+| Cột chuẩn | Cột gốc | Kiểu logic | Ý nghĩa |
+|---|---|---|---|
+| `ma_chi_so_who` | `GHO (CODE)` | Chuỗi định danh | Mã chỉ tiêu |
+| `ten_chi_so_who` | `GHO (DISPLAY)` | Chuỗi | Tên chỉ tiêu |
+| `duong_dan_chi_so` | `GHO (URL)` | URL | Trang metadata |
+| `nam` | `YEAR (DISPLAY)` | Năm được chuyển `Int64` | Năm dùng xử lý |
+| `nam_bat_dau` | `STARTYEAR` | Metadata năm | Đầu kỳ báo cáo |
+| `nam_ket_thuc` | `ENDYEAR` | Metadata năm | Cuối kỳ báo cáo |
+| `ma_khu_vuc` | `REGION (CODE)` | Chuỗi định danh | Hiện có `WPR` |
+| `ten_khu_vuc` | `REGION (DISPLAY)` | Chuỗi | Tên khu vực |
+| `ma_quoc_gia` | `COUNTRY (CODE)` | Chuỗi định danh | Mã quốc gia, chọn `VNM` |
+| `ten_quoc_gia` | `COUNTRY (DISPLAY)` | Chuỗi | Tên quốc gia |
+| `loai_chieu` | `DIMENSION (TYPE)` | Chuỗi, có thể thiếu | Loại chiều: SEX, AGEGROUP, RESIDENCEAREATYPE… |
+| `ma_chieu` | `DIMENSION (CODE)` | Chuỗi, có thể thiếu | Mã của chiều |
+| `ten_chieu` | `DIMENSION (NAME)` | Chuỗi, có thể thiếu | Nhãn của chiều |
+| `gia_tri_so_who` | `Numeric` | Số thực, có thể thiếu | Giá trị số theo mã chỉ tiêu |
+| `gia_tri_chuoi_who` | `Value` | Chuỗi, có thể thiếu | Giá trị hiển thị |
+| `can_duoi_who` | `Low` | Số thực, có thể thiếu | Cận dưới |
+| `can_tren_who` | `High` | Số thực, có thể thiếu | Cận trên |
+
+Không mặc định STARTYEAR/ENDYEAR đã qua cùng kiểm tra với `nam`.
+
+Đơn vị phụ thuộc chỉ tiêu. Không lấy trung bình chung giữa
+các chỉ tiêu khác đơn vị.
+
+Khi Numeric chưa dùng được, bộ làm sạch thử đọc phần trước `[` của Value,
+loại khoảng trắng trong biểu diễn số rồi chuyển số.
+
+`Yes`, `No`, `10 to 50` không được tự biến thành giá trị trung bình.
+Nếu chưa đọc được số, Value và bản ghi vẫn được giữ.
+
+## 6. Chỉ số giá tùy chọn
+
+| Cột | Kiểu sau xử lý | Ý nghĩa |
+|---|---|---|
+| `nam` | `Int64`, có thể thiếu | Năm |
+| `chi_so_gia` | Số thực > 0 hoặc thiếu | Chỉ số giá |
+| `chi_so_gia_goc` | Theo đầu vào | Giá trị trước chuyển số |
+
+Nguồn này chưa có trong mốc dữ liệu hiện tại.
+`dieu_chinh_gia: false` nên dùng giá hiện hành.
+
+Trước khi bật điều chỉnh giá phải kiểm tra nguồn chỉ số,
+năm gốc, đơn vị tiền tệ và tính phù hợp với chuỗi USD.
+Kiểm thử đúng công thức chưa tự chứng minh phương pháp quy đổi
+phù hợp về kinh tế học.
 
 ## 7. Các cột giữ giá trị trước chuyển kiểu
- 
-Khi có cột nguồn tương ứng, bảng sạch có thêm:
- 
-- `gia_tri_gbd_goc`, `can_duoi_gbd_goc`, `can_tren_gbd_goc`
-- `gia_tri_so_who_goc`, `can_duoi_who_goc`, `can_tren_who_goc`
-- `chi_so_gia_goc`, nếu có bảng giá
- 
-Đây là giá trị trước bước chuyển số của chương trình, không thay thế việc giữ
-nguyên các CSV gốc. Bảng sạch hiện tại có 42 cột = 35 cột của bảng thô +
-`nam_goc_nguon` + 6 cột `*_goc`.
 
-## 8. Kết quả khảo sát chất lượng dữ liệu
- 
-Số liệu lấy từ `notebooks/1.0-khao-sat-ban-dau.ipynb`, chạy trên bảng thô.
-Tỷ lệ thiếu tính trên số dòng của chính nguồn đó.
- 
-| Nguồn | Cột | Số ô thiếu | Tỷ lệ thiếu | Lý do chính |
-|---|---|---|---|---|
-| WHO | `can_duoi_who`, `can_tren_who` | 16.718 mỗi cột | 49,33% | Nhiều chỉ số không công bố khoảng bất định |
-| WHO | `gia_tri_so_who` | 2.762 | 8,15% | Chỉ số dạng chữ hoặc ký hiệu `. . .` |
-| WHO | `ten_chieu` | 2.639 | 7,79% | Chỉ số không phân tách theo chiều nào |
-| WHO | `loai_chieu`, `ma_chieu` | 2.596 mỗi cột | 7,66% | Như trên |
-| WHO | `gia_tri_chuoi_who` | 189 | 0,56% | Nguồn không ghi Value |
-| GBD | Tất cả 18 cột | 0 | 0% | – |
- 
+- `nam_goc_nguon`
+- `gia_tri_gbd_goc`
+- `can_duoi_gbd_goc`
+- `can_tren_gbd_goc`
+- `gia_tri_so_who_goc`
+- `can_duoi_who_goc`
+- `can_tren_who_goc`
+- `chi_so_gia_goc`, nếu có nguồn giá.
+
+Các cột này giữ giá trị trước bước chuyển kiểu tương ứng,
+không thay thế CSV gốc.
+Pandas có thể đã suy luận kiểu/nhận diện thiếu khi đọc CSV trung gian.
+
+Với hai nguồn hiện tại:
+35 cột sau nạp + năm gốc + 6 cột số gốc = 42 cột sạch.
+
+## 8. Khảo sát chất lượng
+
+Notebook đọc trực tiếp hai CSV để khảo sát thông tin và dấu hiệu chất lượng.
+Các hình tổng quan sử dụng tập bản ghi gộp; ô thiếu được xác định
+theo cột thực sự thuộc nguồn.
+
+Notebook không chạy làm sạch và không kiểm chứng toàn bộ công thức nghiên cứu.
+
+### Giá trị thiếu tham chiếu
+
+Mẫu số của tỷ lệ trong bảng là số dòng của chính nguồn.
+
+| Nguồn | Cột | Số ô thiếu | Tỷ lệ |
+|---|---|---:|---:|
+| WHO | `can_duoi_who` | 16.718 | 49,33% |
+| WHO | `can_tren_who` | 16.718 | 49,33% |
+| WHO | `gia_tri_so_who` | 2.762 | 8,15% |
+| WHO | `ten_chieu` | 2.639 | 7,79% |
+| WHO | `loai_chieu` | 2.596 | 7,66% |
+| WHO | `ma_chieu` | 2.596 | 7,66% |
+| WHO | `gia_tri_chuoi_who` | 189 | 0,56% |
+| GBD | Các cột nguồn | 0 | 0% |
+
+Nguyên nhân thiếu cần đối chiếu từng chỉ tiêu và metadata.
+Không mặc định mọi ô trống đều là dữ liệu lỗi.
+
+2.762 ô Numeric thiếu không phải số ô đã được khôi phục.
+Khả năng bổ sung phải kiểm tra đồng thời Numeric và Value.
+
+### Các dấu hiệu khác
+
 | Dấu hiệu | GBD | WHO |
-|---|---|---|
-| Dòng trùng nguyên bản | 0 | 627 |
-| Dòng trùng thêm do chuẩn hoá danh mục | 0 | 0 |
-| Năm hoặc số không đọc được | 0 | 0 |
- 
-Bốn chỉ số WHO dùng cho phân tích có đủ 24/24 năm (2000–2023) cho mọi nhóm giới
-cần dùng, không có giá trị thiếu hay mâu thuẫn.
+|---|---:|---:|
+| Bản sao thừa nguyên bản | 0 | 627 |
+| Bản sao thừa thêm sau chuẩn hóa danh mục | 0 | 0 |
+| Ô số/năm không hợp lệ theo quy tắc đang kiểm tra | 0 | 0 |
 
-## 9. Danh mục chuẩn hoá và điều kiện chọn
- 
-**Giới tính** (`chuan_hoa_danh_muc.gioi_tinh`)
- 
-| Giá trị gốc | Nhãn chuẩn |
+627 bản sao tương ứng khoảng 1,85% WHO và 1,22% toàn bộ dữ liệu.
+
+Có thao tác đổi nhãn liên nguồn không tự chứng minh nguồn sai danh mục.
+
+Ba loại khuyết tật đã xử lý, theo thống kê làm sạch ở mục bốn bộ đếm:
+giá trị thiếu (27.807 ô), bản ghi trùng (627 dòng) và danh mục chưa
+thống nhất giữa hai nguồn (56.699 ô, ví dụ `SEX_MLE` và `Male` cùng
+thành `nam`). Kiểu dữ liệu sai có quy tắc kiểm tra nhưng mốc hiện tại
+ghi nhận 0 ô. Khoảng trắng thừa trong tên chỉ tiêu WHO mới được
+ghi nhận ở khảo sát, chưa được sửa trong bảng sạch.
+
+## 9. Chuẩn hóa và phạm vi nghiên cứu
+
+### Giới tính
+
+| Nhãn gốc | Nhãn chuẩn |
 |---|---|
 | `Male`, `SEX_MLE` | `nam` |
 | `Female`, `SEX_FMLE` | `nu` |
 | `Both`, `Both sexes`, `SEX_BTSX` | `chung` |
- 
-**Nhóm bệnh** (`chuan_hoa_danh_muc.nhom_benh`)
- 
-| Giá trị gốc | Nhãn chuẩn | Nhãn trên biểu đồ |
+
+### Nhóm nguyên nhân
+
+| Nhãn gốc | Nhãn chuẩn | Vai trò |
 |---|---|---|
-| All causes | `tat_ca` | (nhóm tổng, không vẽ) |
-| Communicable, maternal, neonatal, and nutritional diseases | `truyen_nhiem` | Truyền nhiễm, mẹ - sơ sinh, dinh dưỡng |
-| Non-communicable diseases | `khong_lay` | Không lây nhiễm |
-| Injuries | `chan_thuong` | Chấn thương |
- 
-So khớp không phân biệt hoa/thường và khoảng trắng. Nhãn không có trong quy tắc được giữ nguyên.
- 
-**Chỉ số WHO dùng cho phân tích** (`chi_so_who`)
- 
-| Tên biến | Mã WHO | Đơn vị | Phân theo | Bắt buộc |
+| All causes | `tat_ca` | DALY tổng, dùng ở hình 1 và điểm tổng hình 4 |
+| Communicable, maternal, neonatal, and nutritional diseases | `truyen_nhiem` | Nhóm thành phần |
+| Non-communicable diseases | `khong_lay` | Nhóm thành phần |
+| Injuries | `chan_thuong` | Nhóm thành phần |
+
+Nhãn ngoài quy tắc được giữ để kiểm tra.
+
+### Chỉ tiêu WHO
+
+| Biến | Mã | Đơn vị | Mức quan sát | Bắt buộc |
 |---|---|---|---|---|
-| `tuoi_tho` | `WHOSIS_000001` | Năm | Giới (nam, nu, chung) | Có |
-| `tuoi_tho_khoe_manh` | `WHOSIS_000002` | Năm | Giới | Không |
-| `chi_y_te_cong_binh_quan_usd` | `GHED_GGHE-D_pc_US_SHA2011` | US$/người, giá hiện hành | Chỉ theo năm | Có |
-| `chi_y_te_binh_quan_usd` | `GHED_CHE_pc_US_SHA2011` | US$/người, giá hiện hành | Chỉ theo năm | Không |
- 
-**Điều kiện chọn dòng GBD** (`loc_gbd`): `ten_nhom_dan_so = All Population`,
-`ten_thuoc_do = DALYs (Disability-Adjusted Life Years)`, `ten_dia_diem = Viet Nam`,
-`nhom_tuoi = Age-standardized`, `loai_chi_so = Rate`.
- 
-**Phạm vi năm**: `tham_so.nam_bat_dau` – `nam_ket_thuc` = 2000–2023, trừ các năm trong `nam_loai_tru` (hiện rỗng).
+| `tuoi_tho` | `WHOSIS_000001` | Năm | Năm–giới | Có |
+| `tuoi_tho_khoe_manh` | `WHOSIS_000002` | Năm | Năm–giới | Không |
+| `chi_y_te_cong_binh_quan_usd` | `GHED_GGHE-D_pc_US_SHA2011` | US$/người | Năm | Có |
+| `chi_y_te_binh_quan_usd` | `GHED_CHE_pc_US_SHA2011` | US$/người | Năm | Không |
+
+### Điều kiện GBD
+
+- `ten_nhom_dan_so = All Population`
+- `ten_thuoc_do = DALYs (Disability-Adjusted Life Years)`
+- `ten_dia_diem = Viet Nam`
+- `nhom_tuoi = Age-standardized`
+- `loai_chi_so = Rate`
+
+Phạm vi năm hiện là 2000–2023, trừ `nam_loai_tru`.
+Điều kiện nghiên cứu áp dụng sau làm sạch, không dùng lọc sớm khi nạp.
 
 ## 10. Nhận diện trùng
- 
-Chương trình tạo bản so sánh tạm:
- 
-1. Cắt khoảng trắng và đổi các ký hiệu trong `gia_tri_thieu` (`""`, `. . .`, `...`, `n/a`, `N/A`, `NA`, `-`) thành thiếu.
-2. Áp dụng bảng chuẩn hoá danh mục (mục 9).
-3. Không phân biệt hoa/thường tại các cột khai báo trong `nguon.<ten>.cot_so_sanh_khong_phan_biet_hoa_thuong`.
-4. So sánh toàn bộ bản ghi trên bản so sánh đó.
-5. Giữ bản đầu tiên, loại bản sao thừa.
- 
-Không tự chuyển URL, mã tự do hoặc Value thành chữ thường. Khác năm, tuổi, mã
-nhận diện hoặc giá trị đo lường thì không được coi là trùng. Việc xác định trùng
-còn phụ thuộc bản xuất có đủ các chiều quan sát hay không.
- 
-## 11. Chính sách giá trị thiếu và bốn thống kê làm sạch
- 
-Chính sách:
- 
-- Không dùng dropna trên toàn bộ bảng.
-- Không tự điền mean, median hoặc 0; không nội suy.
-- Cận bất định thiếu được giữ.
-- Năm không đọc được để thiếu, giữ giá trị năm gốc trong `nam_goc_nguon`.
-- Các hàng chưa đủ khoá được giữ để đối chiếu; không mặc định dùng cho phân tích.
-- Tỷ lệ thiếu và cơ sở chọn phương pháp được trình bày trong `notebooks/1.0-khao-sat-ban-dau.ipynb`.
- 
-| Khoá | Đơn vị | Giá trị lần chạy hiện tại | Ý nghĩa |
-|---|---|---|---|
-| `gia_tri_thieu` | Ô | 27.807 | Ô thiếu ở các cột cần thiết của từng nguồn: GBD xét `nam`, `gioi_tinh`, `nhom_benh` và 3 cột số; WHO xét `nam`, `ma_chi_so_who` và 3 cột số trên các dòng có số liệu; chỉ số giá xét `nam`, `chi_so_gia`. |
-| `ban_ghi_trung` | Dòng | 627 | Bản sao thừa bị loại sau chuẩn bị chuỗi và chuẩn hoá bảng so sánh (toàn bộ thuộc WHO). |
-| `kieu_sai` | Ô | 0 | Giá trị không chuyển được thành số hợp lệ, hoặc vi phạm miền số (GBD âm, chỉ số giá ≤ 0). |
-| `danh_muc_chuan_hoa` | Ô | 56.699 | Giá trị danh mục bị đổi hoặc được bổ sung khi chuẩn hoá (giới tính, nhóm bệnh, điều kiện lọc, `loai_chieu`). |
- 
-Không cộng bốn số này thành một tổng lỗi hoặc vẽ thành bốn phần của một biểu đồ
-tròn, vì chúng khác đơn vị và có thể chồng lặp. `gia_tri_thieu` không phải số ô
-đã được điền.
- 
-## 12. Bảng nghiên cứu và các biến phân tích
- 
-Phần phân tích chọn năm, thước đo, tuổi, nhóm bệnh và chỉ số WHO, rồi ghép thành
-bảng rộng 288 dòng = 24 năm × 3 giới × 4 nhóm bệnh. Khoá: `nam`, `gioi_tinh`, `nhom_benh`.
- 
-**Cột của bảng nghiên cứu** (thứ tự 6 cột đầu theo `cot.phan_tich`; chương trình đọc theo vị trí)
- 
-| Cột | Đơn vị | Mức quan sát | Ý nghĩa |
-|---|---|---|---|
-| `nam` | Năm | – | Năm 2000–2023. |
-| `gioi_tinh` | – | – | `nam`, `nu`, `chung`. |
-| `nhom_benh` | – | – | Một trong 4 nhãn ở mục 9. |
-| `tuoi_tho` | Năm | Năm × giới | Tuổi thọ lúc sinh. |
-| `chi_y_te_cong_binh_quan_usd` | US$/người, giá hiện hành | Năm | Chi y tế của chính phủ bình quân đầu người. |
-| `daly_chuan_hoa_tuoi` | DALY trên 100.000 dân | Năm × giới × nhóm bệnh | DALY chuẩn hoá theo tuổi. |
-| `tuoi_tho_khoe_manh` | Năm | Năm × giới | Tuổi thọ khoẻ mạnh, có nếu có chỉ số. |
-| `chi_y_te_binh_quan_usd` | US$/người, giá hiện hành | Năm | Tổng chi y tế bình quân đầu người, có nếu có chỉ số. |
-| `chi_so_gia` | – | Năm | Chỉ có khi có bảng giá. |
- 
-Tuổi thọ lặp lại trên 4 dòng nhóm bệnh; chi tiêu lặp lại theo giới và nhóm bệnh.
-Không coi các bản lặp đó là quan sát độc lập. Khi tổng hợp không theo nhóm bệnh,
-DALY chỉ lấy dòng `tat_ca`; không lấy trung bình `tat_ca` cùng ba nhóm thành phần.
- 
-**Bảng thay đổi theo năm** (`tinh_thay_doi`, một dòng cho mỗi năm × giới trong `gioi_tinh_ve` = nam, nu)
- 
-| Cột | Đơn vị | Ý nghĩa | Câu hỏi phụ |
-|---|---|---|---|
-| `daly_chuan_hoa_tuoi_tat_ca` | DALY/100.000 dân | DALY chuẩn hoá tuổi của nhóm `tat_ca`. | P4 |
-| `chi_y_te_cong_thuc` | US$/người, giá năm `nam_goc_gia` | Chi y tế công đã quy về giá cố định; thiếu khi `dieu_chinh_gia: false`. | P2 |
-| `chi_y_te_cong_phan_tich` | US$/người | Chuỗi chi tiêu dùng cho phân tích: giá cố định nếu có điều chỉnh, ngược lại giá hiện hành. | P2, P3 |
-| `chi_y_te_da_quy_ve_gia_co_dinh` | Logic | True nếu đã điều chỉnh giá. | P2 |
-| `thay_doi_tuoi_tho` | Năm | Tuổi thọ năm t trừ năm t−1; thiếu nếu năm trước không liền kề. | P1 |
-| `thay_doi_daly_chuan_hoa` | DALY/100.000 dân | Thay đổi DALY `tat_ca` so với năm trước; âm = giảm. | P4 |
-| `thay_doi_chi_y_te_cong_thuc`, `thay_doi_chi_y_te_cong_phan_tich` | US$/người | Thay đổi chi tiêu so với năm trước. | P2, P3 |
-| `ty_le_thay_doi_chi_y_te_cong_thuc`, `ty_le_thay_doi_chi_y_te_cong_phan_tich` | Tỷ lệ | Thay đổi chia mức năm trước; thiếu khi mẫu số ≤ `sai_so_mau_so`. | P2 |
- 
-**Các cờ đánh dấu** (`danh_dau_nam_tang_it`)
- 
-| Cột | Kiểu | Cách tính | Câu hỏi phụ |
-|---|---|---|---|
-| `nguong_tuoi_tho_tang_it` | Năm | Phân vị `phan_vi_tang_it` (0,25) của `thay_doi_tuoi_tho`, tính riêng từng giới. | P3 |
-| `nguong_daly_giam_it` | DALY/100.000 dân | Phân vị `phan_vi_giam_it` (0,25) của mức giảm DALY (= −`thay_doi_daly_chuan_hoa`), từng giới. | P4 |
-| `tuoi_tho_tang_it` | Logic | `thay_doi_tuoi_tho` ≤ ngưỡng tuổi thọ. | P3 |
-| `chi_tang` | Logic | `thay_doi_chi_y_te_cong_phan_tich` > 0. | P3 |
-| `tang_cham_du_chi_tang` | Logic | `tuoi_tho_tang_it` và `chi_tang`. | P3 |
-| `daly_giam_it` | Logic | Mức giảm DALY ≤ ngưỡng, hoặc DALY tăng. | P4 |
-| `co_dong_thoi` | Logic | `tang_cham_du_chi_tang` và `daly_giam_it`. | P4 |
-| `giai_doan` | Chuỗi | Khoảng `so_nam_moi_giai_doan` (5) năm chứa năm t: `2000-2004` … `2020-2023`. | P5 |
- 
-Tuổi thọ của WHO làm tròn đến 0,1 năm, nên phần lớn các thay đổi là 0,0 hoặc 0,1
-và ngưỡng phân vị 25% hiện bằng 0,05 năm ở cả hai giới.
- 
+
+1. Cắt khoảng trắng và nhận diện ký hiệu thiếu.
+2. Tạo bản so sánh tạm.
+3. Áp dụng ánh xạ danh mục.
+4. Không phân biệt hoa/thường tại các trường được cấu hình.
+5. So sánh toàn bộ bản ghi.
+6. Giữ bản đầu, loại bản sao thừa.
+
+Không đổi thường tùy tiện mã chỉ tiêu, URL hoặc Value.
+
+Chuẩn hóa bản so sánh không có nghĩa mọi giá trị đầu ra bị đổi thường.
+Khác năm, tuổi, chiều quan sát hoặc giá trị đo vẫn có thể là
+quan sát khác nhau.
+
+Bản xuất thiếu chiều quan sát có thể khiến kết luận trùng về nghiệp vụ
+chưa đủ chắc chắn.
+
+## 11. Chính sách thiếu và thống kê làm sạch
+
+### Chính sách
+
+- Không dropna toàn bảng.
+- Không điền mean, median, 0 hoặc nội suy.
+- Giữ thiếu cận.
+- Bổ sung số từ Value khi Numeric chưa dùng được.
+- Giữ WHO định tính hoặc nội dung chưa đọc được số.
+- Năm không hợp lệ để thiếu.
+- GBD âm hoặc chỉ số giá không dương bị coi là không hợp lệ
+  tại các cột số tương ứng.
+- Không áp một quy tắc dấu chung cho mọi chỉ tiêu WHO.
+- Giữ dữ liệu ngoài phạm vi nghiên cứu.
+- Chưa tự sửa toàn bộ chuỗi nghi mã hóa.
+
+Ký hiệu thiếu hiện tại:
+`""`, `. . .`, `...`, `n/a`, `N/A`, `NA`, `-`.
+
+Dấu `—` và dạng mã hóa lỗi của dấu này chưa được mặc định
+xử lý như NA nếu không có trong cấu hình.
+
+### Bốn bộ đếm
+
+| Khóa | Giá trị tham chiếu | Đơn vị | Ý nghĩa |
+|---|---:|---|---|
+| `gia_tri_thieu` | 27.807 | Ô | Thiếu theo các cột và dòng được chính sách đếm |
+| `ban_ghi_trung` | 627 | Dòng | Bản sao thừa bị loại |
+| `kieu_sai` | 0 | Ô | Không chuyển được hợp lệ hoặc vi phạm điều kiện dấu |
+| `danh_muc_chuan_hoa` | 56.699 | Ô | Ô bị đổi hoặc bổ sung trong các bước được đếm |
+
+`gia_tri_thieu` được ghi nhận sau loại bản sao, trước chuyển số/bổ sung:
+- GBD: năm, giới, nhóm bệnh và các cột số.
+- WHO: năm, mã chỉ tiêu; các cột số trên dòng có Numeric,
+  Value đọc được số hoặc thuộc chỉ tiêu nghiên cứu.
+- Giá: năm và các cột số giá.
+
+Đây không phải tổng mọi ô trống hay số ô đã điền.
+Không cộng bốn bộ đếm thành tổng lỗi.
+
+## 12. Bảng nghiên cứu và biến dẫn xuất
+
+### Bảng nghiên cứu
+
+Khóa: `nam`, `gioi_tinh`, `nhom_benh`.
+
+Mốc hiện tại: 288 dòng = 24 năm × 3 giới × 4 nhóm.
+
+`cot.phan_tich` là danh sách tên theo vai trò mà chương trình đọc theo vị trí;
+không phải yêu cầu DataFrame vật lý có đúng thứ tự sáu cột đầu.
+
+| Cột | Đơn vị | Mức quan sát |
+|---|---|---|
+| `nam` | Năm | Năm |
+| `gioi_tinh` | Nhãn | Giới |
+| `nhom_benh` | Nhãn | Nguyên nhân |
+| `tuoi_tho` | Năm | Năm–giới |
+| `chi_y_te_cong_binh_quan_usd` | US$/người | Năm |
+| `daly_chuan_hoa_tuoi` | DALY/100.000 dân | Năm–giới–nguyên nhân |
+| `tuoi_tho_khoe_manh` | Năm | Năm–giới; tùy chọn |
+| `chi_y_te_binh_quan_usd` | US$/người | Năm; tùy chọn |
+| `chi_so_gia` | Chỉ số | Năm; tùy chọn |
+
+Các lần lặp tuổi thọ/chi tiêu do ghép nhóm bệnh không phải
+quan sát mới. Tổng hợp DALY không theo nguyên nhân chỉ dùng `tat_ca`.
+
+### Bảng thay đổi
+
+`tinh_thay_doi()` trả một dòng mỗi năm–giới trong `gioi_tinh_ve`.
+
+| Cột | Ý nghĩa |
+|---|---|
+| `nam`, `gioi_tinh` | Khóa chuỗi |
+| `tuoi_tho` | Mức tuổi thọ hiện tại |
+| `chi_y_te_cong_binh_quan_usd` | Mức chi giá hiện hành |
+| `daly_chuan_hoa_tuoi_tat_ca` | DALY tổng |
+| `chi_y_te_cong_thuc` | Chi sau điều chỉnh; thiếu khi không điều chỉnh |
+| `chi_y_te_cong_phan_tich` | Chuỗi chi thực sự dùng phân tích |
+| `chi_y_te_da_quy_ve_gia_co_dinh` | Cờ điều chỉnh giá |
+| `thay_doi_tuoi_tho` | Tuổi thọ t trừ t−1, đơn vị năm |
+| `thay_doi_daly_chuan_hoa` | DALY tổng t trừ t−1, DALY/100.000 dân |
+| `thay_doi_chi_y_te_cong_thuc` | Sai phân chuỗi chi sau điều chỉnh |
+| `thay_doi_chi_y_te_cong_phan_tich` | Sai phân chuỗi chi phân tích |
+| `ty_le_thay_doi_chi_y_te_cong_thuc` | Sai phân chia mức chi thực năm trước |
+| `ty_le_thay_doi_chi_y_te_cong_phan_tich` | Sai phân chia mức chi phân tích năm trước |
+
+Chỉ giữ sai phân của hai năm liên tiếp.
+Tỷ lệ để thiếu khi trị tuyệt đối mẫu số không vượt `sai_so_mau_so`.
+Nhân 100 khi vẽ phần trăm.
+
+Năm đầu phạm vi không tự có sai phân; không điền 0.
+
+### Ngưỡng và cờ
+
+| Cột | Ý nghĩa |
+|---|---|
+| `nguong_tuoi_tho_tang_it` | Phân vị thay đổi tuổi thọ riêng từng giới |
+| `nguong_daly_giam_it` | Phân vị mức giảm DALY riêng từng giới |
+| `tuoi_tho_tang_it` | Thay đổi tuổi thọ không vượt ngưỡng |
+| `chi_tang` | Thay đổi chi phân tích > 0 |
+| `tang_cham_du_chi_tang` | Hai điều kiện trên cùng đúng |
+| `daly_giam_it` | Mức giảm không vượt ngưỡng hoặc DALY tăng |
+| `co_dong_thoi` | Năm được chọn đồng thời DALY cải thiện chậm |
+| `giai_doan` | Giai đoạn chứa năm kết thúc sai phân |
+
+Hai phân vị được lưu riêng trong `ThamSoPhanTich`.
+`phan_vi_daly` ưu tiên giá trị DALY truyền trực tiếp,
+sau đó cấu hình đi kèm; cách khởi tạo cũ không có cả hai
+mới dùng phân vị tuổi thọ làm giá trị dự phòng.
+
+Giá trị ngưỡng thực tế phải tính từ dữ liệu, không viết cố định là 0,05.
+
 ## 13. Đóng góp nhóm bệnh
- 
-Chỉ dùng cặp năm liên tiếp có đủ:
- 
-- Tất cả nhóm bệnh thành phần được khai báo.
-- DALY tổng (`tat_ca`).
-- Cả năm trước và năm hiện tại.
- 
-Các nhóm dùng cùng tập năm. Lần chạy hiện tại dùng 23 cặp năm cho mỗi giới (46 cặp năm – giới).
- 
-| Cột kết quả | Đơn vị | Ý nghĩa |
+
+Chỉ dùng cặp năm liên tiếp có đủ tất cả nhóm thành phần và DALY tổng
+ở cả hai năm.
+
+| Cột | Đơn vị | Ý nghĩa |
 |---|---|---|
-| `so_nam` | Cặp năm | Số sai phân năm hợp lệ được dùng. |
-| `dong_gop_nhom_benh` | DALY/100.000 dân | Tổng thay đổi DALY của nhóm trên tập năm hợp lệ. |
-| `thay_doi_daly_tong` | DALY/100.000 dân | Thay đổi DALY `tat_ca` trên cùng tập năm. |
-| `ty_le_dong_gop_nhom_benh` | Tỷ lệ | Đóng góp của nhóm chia thay đổi DALY tổng; thiếu khi mẫu số gần 0. |
- 
-Giai đoạn được gán theo năm kết thúc của sai phân. Không có cặp năm hợp lệ thì
-`so_nam = 0` và đóng góp để thiếu, không ghi bằng 0. Tổng các nhóm thành phần
-phải khớp DALY tổng trong dung sai `sai_so_mau_so`; chương trình không tự chỉnh
-một nhóm để ép tổng khớp.
- 
-## 14. Bảng tổng hợp đầu ra
- 
-| Tệp | Nhóm theo | Số dòng |
-|---|---|---|
-| `ket_qua/bang/b1_tong_hop_theo_gioi_nhom_benh.csv` | `gioi_tinh`, `nhom_benh` | 12 |
-| `ket_qua/bang/b2_tong_hop_theo_nam_gioi.csv` | `nam`, `gioi_tinh` | 72 |
- 
-Mỗi bảng có cột nhóm, cột `so_dong` (số dòng của bảng nghiên cứu trong nhóm), và
-với mỗi chỉ số `<cs>` trong `tuoi_tho`, `chi_y_te_cong_binh_quan_usd`, `daly_chuan_hoa_tuoi`:
- 
+| `gioi_tinh` | Nhãn | Giới |
+| `nam`/`giai_doan` | Theo `theo` | Nhãn nhóm nếu yêu cầu |
+| `nhom_benh` | Nhãn | Nhóm thành phần |
+| `so_nam` | Cặp năm | Số sai phân hợp lệ |
+| `dong_gop_nhom_benh` | DALY/100.000 dân | Tổng thay đổi của nhóm |
+| `thay_doi_daly_tong` | DALY/100.000 dân | Tổng thay đổi DALY tổng trên cùng tập |
+| `ty_le_dong_gop_nhom_benh` | Tỷ lệ | Tổng thay đổi nhóm chia tổng thay đổi chung |
+
+Không có cặp hợp lệ: `so_nam = 0`, đóng góp thiếu.
+Mẫu số gần 0: tỷ lệ thiếu, nhưng đóng góp tuyệt đối vẫn có thể bằng 0.
+
+Tỷ lệ có thể âm hoặc vượt 1 do bù trừ.
+Không lấy trung bình tỷ lệ của từng năm.
+
+Tổng nhóm phải khớp DALY tổng trong dung sai;
+không tự điều chỉnh dữ liệu để ép khớp.
+
+### Hai phạm vi
+
+- `ca_giai_doan`: mọi cặp năm hợp lệ trong phạm vi.
+- `nam_tang_cham`: chỉ năm có `tang_cham_du_chi_tang = True`.
+
+Phương thức `dong_gop_nam_tang_cham()` phục vụ cả JSON và hình 4:
+- `theo=[]`: tổng hợp theo giới.
+- `theo=["nam"]`: đóng góp từng năm.
+
+Không lọc thêm `co_dong_thoi`.
+
+Nếu không có năm được chọn, phương thức trả bảng rỗng đúng cột;
+JSON vẫn tạo các khóa, dùng số năm 0 và giá trị `null`.
+
+Với 24 năm đầy đủ có tối đa 23 cặp năm mỗi giới.
+Con số đó không phải mặc định của phạm vi năm tăng chậm.
+
+## 14. Bảng tổng hợp và hình
+
+### Bảng CSV
+
+| Tệp | Nhóm theo | Số dòng tham chiếu |
+|---|---|---:|
+| `b1_tong_hop_theo_gioi_nhom_benh.csv` | Giới, nhóm bệnh | 12 |
+| `b2_tong_hop_theo_nam_gioi.csv` | Năm, giới | 72 |
+
+Các tệp nằm trong `ket_qua/bang/`.
+
 | Hậu tố | Ý nghĩa |
 |---|---|
 | `<cs>_trung_binh` | Trung bình |
 | `<cs>_trung_vi` | Trung vị |
-| `<cs>_do_lech_chuan` | Độ lệch chuẩn (thiếu khi nhóm chỉ có 1 quan sát) |
-| `<cs>_nho_nhat`, `<cs>_lon_nhat` | Nhỏ nhất, lớn nhất |
-| `<cs>_so_quan_sat` | Số quan sát độc lập sau khi bỏ bản lặp theo mức quan sát của chỉ số |
- 
-## 15. Tệp tóm tắt `tom_tat.json`
- 
-| Khoá | Kiểu | Ý nghĩa |
-|---|---|---|
-| `nhom`, `thanh_vien`, `cau_hoi` | Chuỗi / danh sách | Thông tin nhóm và câu hỏi nghiên cứu từ `du_an`. |
-| `nguon_du_lieu` | Danh sách | Tên, loại, đường dẫn của các nguồn đã nạp. |
-| `so_dong_tho`, `so_dong_sach` | Số nguyên | 51.431 và 50.804. |
-| `thong_ke_lam_sach` | Từ điển | Bốn thống kê ở mục 11. |
-| `ket_qua` | Từ điển | Kết quả của `tra_loi_cau_hoi`, bảng dưới. |
-| `hinh`, `bang` | Danh sách | Đường dẫn 4 hình PNG và 2 bảng CSV. |
-| `seed`, `phien_ban_python`, `thoi_gian_chay_giay` | – | Thông tin tái lập lần chạy. |
- 
-Các khoá trong `ket_qua` (hậu tố `_<gioi>` là `_nam` hoặc `_nu`; `_<nhom>` là một nhóm bệnh thành phần):
- 
-| Khoá | Ý nghĩa | Câu hỏi phụ |
-|---|---|---|
-| `so_dong_bang_nghien_cuu` | Số dòng bảng nghiên cứu (288). | – |
-| `chi_y_te_da_quy_ve_gia_co_dinh`, `co_so_gia_chi_y_te` | Chi tiêu theo giá cố định hay giá hiện hành. | P2 |
-| `phan_vi_nguong` | Phân vị dùng làm ngưỡng tăng chậm. | P3 |
-| `tuoi_tho_dau_<gioi>`, `tuoi_tho_cuoi_<gioi>` | Tuổi thọ năm 2000 và 2023. | P1 |
-| `he_so_chi_y_te_cong_thuc_<gioi>` | Chi y tế thực năm cuối chia năm đầu; null khi chưa điều chỉnh giá. | P2 |
-| `daly_dau_<gioi>`, `daly_cuoi_<gioi>` | DALY `tat_ca` năm 2000 và 2023. | P4 |
-| `cac_nam_tang_cham_<gioi>`, `so_nam_tang_cham_<gioi>` | Các năm tuổi thọ tăng chậm dù chi tăng. | P3 |
-| `cac_nam_co_dong_thoi_<gioi>`, `so_nam_co_dong_thoi_<gioi>`, `ty_le_dong_thoi_<gioi>` | Trong các năm đó, những năm DALY cũng giảm chậm hoặc tăng. | P4 |
-| `ty_le_daly_giam_it_nam_con_lai_<gioi>` | Tỷ lệ DALY giảm chậm ở các năm còn lại, để so sánh. | P4 |
-| `thay_doi_daly_tb_nam_tang_cham_<gioi>`, `thay_doi_daly_tb_nam_con_lai_<gioi>` | Thay đổi DALY trung bình của hai nhóm năm. | P4 |
-| `tuong_quan_<gioi>` | Hệ số tương quan Pearson giữa thay đổi tuổi thọ và thay đổi DALY. | P4 |
-| `dong_gop_ca_giai_doan_<gioi>_<nhom>` | Tỷ lệ đóng góp của nhóm bệnh vào thay đổi DALY cả giai đoạn. | P5 |
-| `so_nam_du_du_lieu_dong_gop_<gioi>` | Số cặp năm dùng để tính đóng góp. | P5 |
-| `nhom_benh_dong_gop_lon_nhat_<gioi>` | Nhóm bệnh có tỷ lệ đóng góp lớn nhất. | P5 |
+| `<cs>_do_lech_chuan` | Độ lệch chuẩn mẫu |
+| `<cs>_nho_nhat` | Nhỏ nhất |
+| `<cs>_lon_nhat` | Lớn nhất |
+| `<cs>_so_quan_sat` | Số giá trị không thiếu sau bỏ lần lặp theo khóa chỉ tiêu trong nhóm |
+| `so_dong` | Số dòng bảng nghiên cứu trong nhóm |
+
+Khóa chỉ tiêu:
+- Tuổi thọ: năm–giới.
+- Chi: năm.
+- DALY: năm–giới–nhóm bệnh.
+
+Đây là kiểm soát lặp do ghép, không phải tuyên bố độc lập thống kê.
+
+### Hình PNG
+
+| Tệp | Nội dung |
+|---|---|
+| `h1_tuoi_tho.png` | Tuổi thọ và DALY tổng theo năm |
+| `h2_chi_y_te_cong.png` | Mức chi toàn quốc và phần trăm thay đổi |
+| `h3_nam_tang_cham.png` | Thay đổi tuổi thọ và năm được đánh dấu |
+| `h4_dong_gop_nhom_benh.png` | Đóng góp từng năm được chọn |
+| `h5_tuoi_tho_va_daly.png` | Đối chiếu thay đổi tuổi thọ và DALY |
+
+Có 5 hình, không phải 4.
+
+Hình 4 dùng cột nhóm thành phần và điểm DALY tổng.
+Hình 5 chỉ dùng điểm có đủ ba thay đổi:
+tuổi thọ, DALY và chi.
+
+Nhãn năm được nối về tọa độ gốc; không làm tròn hoặc di chuyển điểm.
+Hình không chứa kết luận, hệ số tương quan hay diễn giải nguyên nhân.
+
+## 15. Tóm tắt JSON
+
+### Khóa cấp ngoài
+
+| Khóa | Ý nghĩa |
+|---|---|
+| `nhom`, `thanh_vien`, `cau_hoi` | Thông tin từ cấu hình |
+| `nguon_du_lieu` | Nguồn thực tế đã nạp |
+| `so_dong_tho`, `so_dong_sach` | Số dòng trước/sau làm sạch |
+| `thong_ke_lam_sach` | Bốn bộ đếm |
+| `ket_qua` | Kết quả phân tích |
+| `hinh`, `bang` | Đường dẫn 5 PNG và 2 CSV |
+| `seed` | Seed cấu hình |
+| `phien_ban_python` | Phiên bản thực thi |
+| `thoi_gian_chay_giay` | Tổng thời gian các giai đoạn |
+
+### Khóa phân tích chung
+
+`<gioi>` là `nam` hoặc `nu`.
+
+| Khóa | Ý nghĩa |
+|---|---|
+| `so_dong_bang_nghien_cuu` | Số dòng bảng nghiên cứu |
+| `chi_y_te_da_quy_ve_gia_co_dinh` | Có điều chỉnh giá |
+| `co_so_gia_chi_y_te` | `gia_hien_hanh` hoặc `gia_co_dinh` |
+| `phan_vi_tang_it` | Phân vị tuổi thọ |
+| `phan_vi_nguong` | Bí danh cũ của phân vị tuổi thọ |
+| `phan_vi_giam_it` | Phân vị mức giảm DALY |
+| `tuoi_tho_dau_<gioi>`, `tuoi_tho_cuoi_<gioi>` | Tuổi thọ đầu/cuối chuỗi |
+| `he_so_chi_y_te_cong_<gioi>` | Mức chi phân tích cuối chia đầu |
+| `he_so_chi_y_te_cong_thuc_<gioi>` | Bí danh cũ, cùng giá trị với khóa trung tính |
+| `daly_dau_<gioi>`, `daly_cuoi_<gioi>` | DALY tổng đầu/cuối |
+| `cac_nam_tang_cham_<gioi>` | Năm được chọn có đủ ba thay đổi để đối chiếu |
+| `so_nam_tang_cham_<gioi>` | Số năm trên |
+| `cac_nam_co_dong_thoi_<gioi>` | Năm được chọn đồng thời DALY cải thiện chậm |
+| `so_nam_co_dong_thoi_<gioi>` | Số năm đồng thời |
+| `ty_le_dong_thoi_<gioi>` | Số năm đồng thời chia số năm được chọn đủ dữ liệu |
+| `ty_le_daly_giam_it_nam_con_lai_<gioi>` | Tỷ lệ DALY cải thiện chậm ở nhóm năm còn lại |
+| `thay_doi_daly_tb_nam_tang_cham_<gioi>` | Thay đổi DALY trung bình ở nhóm được chọn đủ dữ liệu |
+| `thay_doi_daly_tb_nam_con_lai_<gioi>` | Thay đổi DALY trung bình ở nhóm còn lại đủ dữ liệu |
+| `tuong_quan_<gioi>` | Pearson giữa thay đổi tuổi thọ và DALY trên tập đủ ba thay đổi |
+
+Hệ số chi tiêu vẫn có giá trị khi dùng giá hiện hành.
+Tên cũ có chữ `_thuc` không phải bằng chứng đã khử lạm phát.
+
+### Đóng góp hai phạm vi
+
+`<nhom>` là `truyen_nhiem`, `khong_lay` hoặc `chan_thuong`.
+
+| Khóa | Ý nghĩa |
+|---|---|
+| `dong_gop_ca_giai_doan_<gioi>_<nhom>` | Tỷ lệ đóng góp toàn giai đoạn |
+| `dong_gop_tuyet_doi_ca_giai_doan_<gioi>_<nhom>` | Đóng góp tuyệt đối toàn giai đoạn |
+| `thay_doi_daly_tong_ca_giai_doan_<gioi>` | Tổng thay đổi DALY trên tập cặp năm toàn kỳ hợp lệ |
+| `so_nam_du_du_lieu_dong_gop_<gioi>` | Số cặp năm toàn kỳ hợp lệ |
+| `nhom_benh_dong_gop_lon_nhat_<gioi>` | Nhóm có tỷ lệ lớn nhất toàn kỳ |
+| `dong_gop_nam_tang_cham_<gioi>_<nhom>` | Tỷ lệ đóng góp ở các năm được chọn đủ dữ liệu |
+| `dong_gop_tuyet_doi_nam_tang_cham_<gioi>_<nhom>` | Đóng góp tuyệt đối ở tập năm đó |
+| `thay_doi_daly_tong_nam_tang_cham_<gioi>` | Tổng thay đổi DALY tổng ở cùng tập năm |
+| `so_nam_duoc_chon_dong_gop_<gioi>` | Số năm được đánh dấu trước kiểm tra đủ thành phần |
+| `cac_nam_duoc_chon_dong_gop_<gioi>` | Danh sách năm được đánh dấu |
+| `so_nam_du_du_lieu_dong_gop_nam_tang_cham_<gioi>` | Số năm được chọn thực sự đủ dữ liệu đóng góp |
+| `cac_nam_du_du_lieu_dong_gop_nam_tang_cham_<gioi>` | Danh sách năm thực sự được dùng |
+| `nhom_benh_dong_gop_lon_nhat_nam_tang_cham_<gioi>` | Nhóm có tỷ lệ đóng góp lớn nhất ở tập năm được chọn |
+
+Không có dữ liệu thì các khóa giá trị vẫn tồn tại với `null`;
+số năm bằng 0 và danh sách năm là chuỗi rỗng.
+
+Đóng góp tuyệt đối có đơn vị DALY/100.000 dân.
+Tỷ lệ lưu dạng số, nhân 100 khi viết phần trăm.
+
+Không nhầm:
+- Không có dữ liệu: đóng góp tuyệt đối `null`.
+- Có dữ liệu nhưng thay đổi bằng 0: đóng góp tuyệt đối 0.
+- Tổng thay đổi gần 0: tỷ lệ có thể `null` dù đóng góp tuyệt đối xác định.
+
+Nhóm có tỷ lệ lớn nhất không tự động là nhóm làm giảm DALY mạnh nhất
+trong mọi trường hợp, nhất là khi tổng DALY tăng hoặc có bù trừ trái dấu.
