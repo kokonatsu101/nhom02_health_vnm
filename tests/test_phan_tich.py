@@ -336,7 +336,7 @@ def test_he_so_chi_y_te_co_khoa_va_dung_gia_tri(
     """Kiem tra khoa bat buoc va he so cuoi/dau, khong bo qua khoa thieu.
 
     Ten khoa hien tai co hau to 'thuc' de tuong thich code cu.
-    Khi dieu_chinh_gia=False, gia tri nay duoc tinh tu chi gia hien hanh.
+    Gia tri nay duoc tinh tu chi y te cong theo gia hien hanh.
     """
     ket = api.tra_loi_cau_hoi(bang_phan_tich)
 

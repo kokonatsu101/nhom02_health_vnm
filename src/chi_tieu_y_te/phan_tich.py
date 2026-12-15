@@ -193,14 +193,6 @@ class ChuanBiPhanTich:
             )
             ket = self._ghep(ket, bang, khoa_who, ten)
 
-        if "chi_so_gia" in trong_nam.columns:
-            gia = trong_nam.loc[
-                trong_nam["nguon"].eq("chi_so_gia"),
-                ["nam", "chi_so_gia"],
-            ].drop_duplicates()
-            if not gia.empty:
-                ket = self._ghep(ket, gia, ["nam"], "chi_so_gia")
-
         logger.info(
             "[chuan-bi-phan-tich] bang sach=%d; bang nghien cuu=%d; "
             "loai %d dong ngoai pham vi nam, chi so, nhom tuoi, loai chi so "
@@ -219,8 +211,6 @@ class ThamSoPhanTich:
     cot_tuoi_tho: str
     cot_chi_cong: str
     cot_daly: str
-    cot_chi_so_gia: str | None
-    nam_goc_gia: int | None
     nhom_benh_tong: str
     gioi_tinh: tuple[str, ...]
     nam_loai_tru: tuple[int, ...]
@@ -267,14 +257,12 @@ class ThamSoPhanTich:
             Doi tuong ThamSoPhanTich duoc tao tu cau hinh.
         """
         cot = ch.cot_bat_buoc("phan_tich")
-        dieu_chinh = ch.tham_so("dieu_chinh_gia")
         dau, cuoi = ch.khoang_nam
         do_dai = ch.tham_so("so_nam_moi_giai_doan")
         giai_doan = tuple(
             (n, min(n + do_dai - 1, cuoi))
             for n in range(dau, cuoi + 1, do_dai)
         )
-        cot_gia = ch.cot_bat_buoc("chi_so_gia")
         return cls(
             cot_nam=cot[0],
             cot_gioi_tinh=cot[1],
@@ -282,8 +270,6 @@ class ThamSoPhanTich:
             cot_tuoi_tho=cot[3],
             cot_chi_cong=cot[4],
             cot_daly=cot[5],
-            cot_chi_so_gia=cot_gia[1] if dieu_chinh else None,
-            nam_goc_gia=ch.tham_so("nam_goc_gia") if dieu_chinh else None,
             nhom_benh_tong=ch.tham_so("nhom_benh_tong"),
             gioi_tinh=tuple(ch.tham_so("gioi_tinh_ve")),
             nam_loai_tru=tuple(ch.tham_so("nam_loai_tru")),
@@ -416,8 +402,6 @@ class PhanTichChiYTe:
 
         khoa = [ts.cot_nam, ts.cot_gioi_tinh, ts.cot_nhom_benh]
         cot_so = [ts.cot_nam] + ts.cot_so_lieu
-        if ts.cot_chi_so_gia:
-            cot_so.append(ts.cot_chi_so_gia)
 
         _yeu_cau_cot(df, list(dict.fromkeys(khoa + cot_so)))
 
@@ -441,15 +425,10 @@ class PhanTichChiYTe:
         if not df[ts.cot_nhom_benh].eq(ts.nhom_benh_tong).any():
             raise LoiDuAn("Khong co nhom benh tong.")
 
-        if ts.cot_chi_so_gia and df[ts.cot_chi_so_gia].dropna().le(0).any():
-            raise LoiDuAn("Chi so gia phai duong.", cot=ts.cot_chi_so_gia)
-
         cac_khoa = {
             ts.cot_tuoi_tho: [ts.cot_nam, ts.cot_gioi_tinh],
             ts.cot_chi_cong: [ts.cot_nam],
         }
-        if ts.cot_chi_so_gia:
-            cac_khoa[ts.cot_chi_so_gia] = [ts.cot_nam]
 
         for cot, theo in cac_khoa.items():
             if df.groupby(theo)[cot].nunique(dropna=True).gt(1).any():
@@ -497,17 +476,10 @@ class PhanTichChiYTe:
             - chi_y_te_cong_binh_quan_usd: Chi y te cong binh quan (USD).
             - daly_chuan_hoa_tuoi_tat_ca: DALY chuan hoa theo tuoi, tinh
                 tren tat ca nhom benh.
-            - chi_y_te_cong_thuc: Chi y te cong sau khi dieu chinh gia.
             - chi_y_te_cong_phan_tich: Chi tieu chi y te cong duoc su dung
-                trong phan tich.
-            - chi_y_te_da_quy_ve_gia_co_dinh: Danh dau chi tieu da duoc
-                quy ve gia co dinh hay chua.
+                trong phan tich (US$ gia hien hanh).
             - thay_doi_tuoi_tho: Muc thay doi tuoi tho lien nam.
             - thay_doi_daly_chuan_hoa: Muc thay doi DALY lien nam.
-            - thay_doi_chi_y_te_cong_thuc: Muc thay doi chi y te cong
-                sau dieu chinh gia.
-            - ty_le_thay_doi_chi_y_te_cong_thuc: Ty le thay doi chi y te
-                    cong sau dieu chinh gia.
             - thay_doi_chi_y_te_cong_phan_tich: Muc thay doi chi tieu
                 chi y te cong dung trong phan tich.
             - ty_le_thay_doi_chi_y_te_cong_phan_tich: Ty le thay doi
@@ -516,8 +488,6 @@ class PhanTichChiYTe:
         Ngoai le:
             BangRongError: Khi khong co du lieu sau khi loc theo gioi tinh
                 va nam loai tru.
-            LoiDuAn: Khi co dieu chinh gia nhung khong tim thay chi so gia
-                cua nam goc.
         """
         ts = self._tham_so
         df = self._df.loc[
@@ -529,8 +499,6 @@ class PhanTichChiYTe:
 
         khoa = [ts.cot_nam, ts.cot_gioi_tinh]
         cot_chung = [ts.cot_tuoi_tho, ts.cot_chi_cong]
-        if ts.cot_chi_so_gia:
-            cot_chung.append(ts.cot_chi_so_gia)
 
         chuoi = df.groupby(khoa)[cot_chung].first()
         chuoi = chuoi.join(self._daly_tat_ca(df)).reset_index()
@@ -541,29 +509,7 @@ class PhanTichChiYTe:
             [ts.cot_gioi_tinh, ts.cot_nam]
         ).reset_index(drop=True)
 
-        chuoi["chi_y_te_cong_thuc"] = np.nan
-        if ts.cot_chi_so_gia:
-            goc = chuoi.loc[
-                chuoi[ts.cot_nam].eq(ts.nam_goc_gia),
-                ts.cot_chi_so_gia,
-            ].dropna()
-            if goc.empty:
-                raise LoiDuAn(
-                    f"Khong co chi so gia nam goc {ts.nam_goc_gia}."
-                )
-            chuoi["chi_y_te_cong_thuc"] = (
-                chuoi["chi_y_te_cong_binh_quan_usd"]
-                / chuoi[ts.cot_chi_so_gia]
-                * float(goc.iloc[0])
-            )
-
-        cot_chi = (
-            "chi_y_te_cong_thuc"
-            if ts.cot_chi_so_gia
-            else "chi_y_te_cong_binh_quan_usd"
-        )
-        chuoi["chi_y_te_cong_phan_tich"] = chuoi[cot_chi]
-        chuoi["chi_y_te_da_quy_ve_gia_co_dinh"] = bool(ts.cot_chi_so_gia)
+        chuoi["chi_y_te_cong_phan_tich"] = chuoi["chi_y_te_cong_binh_quan_usd"]
 
         chuoi["thay_doi_tuoi_tho"] = self._thay_doi_lien_nam(
             chuoi, "tuoi_tho"
@@ -572,7 +518,7 @@ class PhanTichChiYTe:
             chuoi, "daly_chuan_hoa_tuoi_tat_ca"
         )
 
-        for cot in ("chi_y_te_cong_thuc", "chi_y_te_cong_phan_tich"):
+        for cot in ("chi_y_te_cong_phan_tich",):
             thay = self._thay_doi_lien_nam(chuoi, cot)
             truoc = chuoi.groupby(ts.cot_gioi_tinh)[cot].shift(1)
             chuoi[f"thay_doi_{cot}"] = thay
@@ -1031,10 +977,8 @@ class PhanTichChiYTe:
         bang = self.danh_dau_nam_tang_it(thay)
         ket: dict[str, object] = {
             "so_dong_bang_nghien_cuu": len(self),
-            "chi_y_te_da_quy_ve_gia_co_dinh": bool(ts.cot_chi_so_gia),
-            "co_so_gia_chi_y_te": (
-                "gia_co_dinh" if ts.cot_chi_so_gia else "gia_hien_hanh"
-            ),
+            "chi_y_te_da_quy_ve_gia_co_dinh": False,
+            "co_so_gia_chi_y_te": "gia_hien_hanh",
             "phan_vi_nguong": ts.phan_vi_nguong,
             "phan_vi_giam_it": ts.phan_vi_daly,
         }

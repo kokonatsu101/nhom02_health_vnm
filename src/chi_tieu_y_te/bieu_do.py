@@ -280,12 +280,6 @@ class VeBieuDo:
         truc.xaxis.set_major_locator(MaxNLocator(integer=True))
         truc.grid(alpha=0.25)
 
-    def _co_so_gia(self) -> str:
-        ts = self._phan_tich.tham_so
-        if ts.cot_chi_so_gia is not None:
-            return f"giá cố định năm {ts.nam_goc_gia}"
-        return "giá hiện hành"
-
     @staticmethod
     def _danh_dau_thieu(truc, x, nhan: str = "Thiếu dữ liệu") -> None:
         """Danh dau thieu theo toa do tuong doi, khong gia tao gia tri 0."""
@@ -421,7 +415,7 @@ class VeBieuDo:
         truc_chi.set_ylim(bottom=0)
         truc_chi.set_title("Chi y tế công bình quân đầu người")
         truc_chi.set_ylabel(
-            f"{ts.don_vi_chi}\n({self._co_so_gia()})"
+            f"{ts.don_vi_chi}\n(giá hiện hành)"
         )
         truc_chi.legend()
 
