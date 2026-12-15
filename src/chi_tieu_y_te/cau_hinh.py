@@ -201,7 +201,7 @@ class CauHinh:
         """Lay ban sao mo ta mot nguon.
 
         Tham so:
-            ten: khoa nguon, vi du gbd, who, chi_so_gia.
+            ten: khoa nguon, vi du gbd, who.
 
         Tra ve:
             Tu dien mo ta nguon (ten, loai, duong_dan, ...).
@@ -451,21 +451,18 @@ class CauHinh:
 
     def _kiem_tra_quy_tac(self) -> None:
         for ten in (
-            "gbd", "who", "chi_so_gia", "lam_sach", "so_gbd",
-            "so_who", "so_gia", "phan_tich", "bieu_do",
+            "gbd", "who", "lam_sach", "so_gbd",
+            "so_who", "phan_tich", "bieu_do",
         ):
             self._ds_chuoi(self._du_lieu["cot"].get(ten), f"cot.{ten}")
 
         if len(self._du_lieu["cot"]["phan_tich"]) != 6:
             raise self._loi("Can dung sau cot phan tich.", "cot.phan_tich")
-        if len(self._du_lieu["cot"]["chi_so_gia"]) != 2:
-            raise self._loi("Can cot nam va cot chi so gia.", "cot.chi_so_gia")
 
-        for ten in ("gbd", "who", "chi_so_gia"):
+        for ten in ("gbd", "who"):
             self._anh_xa(
                 self._du_lieu["doi_ten_cot"].get(ten),
                 f"doi_ten_cot.{ten}",
-                cho_rong=(ten == "chi_so_gia"),
             )
 
         who = self._du_lieu["chi_so_who"]
@@ -566,7 +563,7 @@ class CauHinh:
     def _kiem_tra_tham_so(self) -> None:
         ts = self._du_lieu["tham_so"]
         cac_so_nguyen = (
-            "seed", "nam_bat_dau", "nam_ket_thuc", "nam_goc_gia",
+            "seed", "nam_bat_dau", "nam_ket_thuc",
             "so_nam_moi_giai_doan", "dpi", "so_chu_so_lam_tron",
         )
         for ten in cac_so_nguyen:
@@ -575,7 +572,7 @@ class CauHinh:
 
         if not 0 <= ts["seed"] <= 2**32 - 1:
             raise self._loi("Seed ngoai mien numpy cho phep.", "tham_so.seed")
-        for ten in ("nam_bat_dau", "nam_ket_thuc", "nam_goc_gia"):
+        for ten in ("nam_bat_dau", "nam_ket_thuc"):
             if not 1 <= ts[ten] <= 9999:
                 raise self._loi("Nam khong hop le.", f"tham_so.{ten}")
         if ts["nam_bat_dau"] > ts["nam_ket_thuc"]:
@@ -608,8 +605,6 @@ class CauHinh:
                 "Sai so phai la so huu han duong.",
                 "tham_so.sai_so_mau_so",
             )
-        if not isinstance(ts.get("dieu_chinh_gia"), bool):
-            raise self._loi("Phai la boolean.", "tham_so.dieu_chinh_gia")
 
         nam_loai = ts.get("nam_loai_tru")
         if not isinstance(nam_loai, list) or not all(

@@ -71,17 +71,10 @@ nguon:
       - loai_chieu
       - gioi_tinh
 
-  chi_so_gia:
-    ten: "Chi so gia (GDP deflator) - bang tra ngoai"
-    loai: csv
-    duong_dan: data/external/chi_so_gia.csv
-    bat_buoc: false
-
 tham_so:
   seed: 2026
   nam_bat_dau: 2000
   nam_ket_thuc: 2023
-  nam_goc_gia: 2023
   so_nam_moi_giai_doan: 5
   phan_vi_tang_it: 0.25
   phan_vi_giam_it: 0.25
@@ -91,7 +84,6 @@ tham_so:
   nam_loai_tru: []
   sai_so_mau_so: 0.000000001
   so_chu_so_lam_tron: 4
-  dieu_chinh_gia: false
 
   bieu_do:
     ten_tep:
@@ -123,9 +115,6 @@ cot:
     - ma_chieu
     - loai_chieu
     - gia_tri_so_who
-  chi_so_gia:
-    - nam
-    - chi_so_gia
   lam_sach:
     - nguon
     - nam
@@ -137,8 +126,6 @@ cot:
     - gia_tri_so_who
     - can_duoi_who
     - can_tren_who
-  so_gia:
-    - chi_so_gia
   phan_tich:
     - nam
     - gioi_tinh
@@ -193,8 +180,6 @@ doi_ten_cot:
     Value: gia_tri_chuoi_who
     Low: can_duoi_who
     High: can_tren_who
-
-  chi_so_gia: {}
 
 chi_so_who:
   tuoi_tho: WHOSIS_000001

@@ -40,15 +40,12 @@ def cau_hinh_mau(monkeypatch, tmp_path, noi_dung_yaml):
     du_lieu["tham_so"].update({
         "nam_bat_dau": 2000,
         "nam_ket_thuc": 2002,
-        "nam_goc_gia": 2002,
         "so_nam_moi_giai_doan": 3,
         "nam_loai_tru": [],
-        "dieu_chinh_gia": False,
     })
 
     du_lieu["nguon"]["gbd"]["duong_dan"] = "data/raw/gbd.csv"
     du_lieu["nguon"]["who"]["duong_dan"] = "data/raw/who.csv"
-    du_lieu["nguon"]["chi_so_gia"]["bat_buoc"] = False
 
     ch = CauHinh(du_lieu, tmp_path / "kho_mau")
     monkeypatch.setattr(CauHinh, "_hien_hanh", ch)
