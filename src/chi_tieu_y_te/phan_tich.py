@@ -1,4 +1,4 @@
-"""Chuan bi bang nghien cuu tu du lieu sach day du va phan tich."""
+"""Phan tich chi y te cong, tuoi tho va ganh nang benh tat (DALY) cua Viet Nam.
 
 Tra loi cau hoi: o nhung nam tuoi tho tang cham du chi y te cong
 binh quan dau nguoi tang, ganh nang benh tat co giam cham tuong ung hay khong,
@@ -295,7 +295,7 @@ class ThamSoPhanTich:
 
     @property
     def cot_so_lieu(self) -> list[str]:
-        """Ba chi so chinh can tong hop."""
+        """Danh sach cot so lieu dung de tong hop mo ta"""
         return [self.cot_tuoi_tho, self.cot_chi_cong, self.cot_daly]
 
 
@@ -357,7 +357,7 @@ class PhanTichChiYTe:
 
     @property
     def tham_so(self) -> ThamSoPhanTich:
-        """Tham so dang su dung."""
+        """Tham so phan tich dang dung (chi doc)"""
         return self._tham_so
 
     @property
@@ -378,7 +378,7 @@ class PhanTichChiYTe:
                 f"phan_vi_giam_it={ts.phan_vi_daly})")
 
     def __len__(self) -> int:
-        """So dong bang nghien cuu."""
+        """So dong bang du lieu dang phan tich"""
         return len(self._df)
 
     @staticmethod
@@ -393,6 +393,7 @@ class PhanTichChiYTe:
         return round(float(so), self._tham_so.so_chu_so_lam_tron)
 
     def _kiem_tra(self, df: pd.DataFrame) -> None:
+        """Kiem tra tinh hop le cua du lieu dau vao"""
         ts = self._tham_so
         if df.empty:
             raise BangRongError()
@@ -434,6 +435,7 @@ class PhanTichChiYTe:
                 raise LoiDuAn("Chi so chung khong nhat quan.", cot=theo + [cot])
 
     def _gan_giai_doan(self, nam: pd.Series) -> pd.Series:
+        """Gan nhan giai doan ``dau-cuoi`` theo cac moc trong cau hinh; ngoai moc la NaN."""
         nhan = pd.Series(np.nan, index=nam.index, dtype="object")
         for dau, cuoi in self._tham_so.cac_giai_doan:
             nhan.loc[nam.between(dau, cuoi)] = f"{dau}-{cuoi}"
