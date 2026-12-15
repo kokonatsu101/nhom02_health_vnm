@@ -169,7 +169,7 @@ def _cac_cot_so_sanh(ch: CauHinh, nguon: str) -> list[str]:
 
     Tham so:
         ch: doi tuong cau hinh
-        nguon: ten nguon (gbd, who, chi_so_gia)
+        nguon: ten nguon (gbd, who)
 
     Tra ve:
         Danh sach ten cot; rong neu nguon khong khai bao
@@ -246,7 +246,6 @@ def _doi_so(
     bang: pd.DataFrame,
     cot: str,
     khong_am: bool = False,
-    duong: bool = False,
 ) -> int:
     """Doi mot cot cua bang sang so (sua tai cho) va luu ban goc vao cot <cot>_goc
 
@@ -254,7 +253,6 @@ def _doi_so(
         bang: bang can doi; bi sua truc tiep (goi tren ban sao)
         cot: ten cot can doi.
         khong_am: True thi so am bi coi la sai (thanh NaN)
-        duong: True thi so <= 0 bi coi la sai (uu tien hon khong_am)
 
     Tra ve:
         So o co gia tri nhung khong doc duoc hoac vi pham dieu kien dau
@@ -264,9 +262,7 @@ def _doi_so(
         bang[f"{cot}_goc"] = goc
 
     moi = _doc_so(goc)
-    if duong:
-        moi = moi.where(moi > 0)
-    elif khong_am:
+    if khong_am:
         moi = moi.where(moi >= 0)
 
     bang[cot] = moi
@@ -497,7 +493,6 @@ class QuyTrinhLamSach:
         GBD: nam, gioi_tinh, nhom_benh va cac cot so_gbd
         WHO: nam, ma_chi_so_who; cac cot so_who chi xet o dong co so lieu
         (co gia tri so, chuoi doc duoc thanh so, hoac la chi so nghien cuu)
-        Chi so gia: nam va cac cot so_gia
 
         Tham so:
             df: bang da loai trung
@@ -527,11 +522,6 @@ class QuyTrinhLamSach:
                 ]
                 tong += int(nhom.loc[co_so, cot].isna().sum().sum())
 
-            else:
-                cot = ["nam"] + self._ch.cot_bat_buoc("so_gia")
-                cot = [c for c in cot if c in nhom.columns]
-                tong += int(nhom[cot].isna().sum().sum())
-
         return tong
 
     def chay(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -556,7 +546,7 @@ class QuyTrinhLamSach:
         _yeu_cau_cot(df, self._ch.cot_bat_buoc("lam_sach"))
         ket = _chuan_bi_chuoi(df, self._ch.gia_tri_thieu)
 
-        if not ket["nguon"].isin(["gbd", "who", "chi_so_gia"]).all():
+        if not ket["nguon"].isin(["gbd", "who"]).all():
             raise LoiDuAn("Cot nguon thieu hoac khong duoc ho tro", cot="nguon")
 
         for nguon, nhom in ket.groupby("nguon", sort=False):
@@ -583,16 +573,10 @@ class QuyTrinhLamSach:
         so_danh_muc = 0
 
         for nguon, nhom in ket.groupby("nguon", sort=False):
-            bo = self._bo_lam_sach.get(nguon)
-            if bo is not None:
-                bang = bo.ap_dung(nhom)
-                so_sai += bo.kieu_sai
-                so_danh_muc += bo.danh_muc_chuan_hoa
-            else:
-                bang = nhom.copy()
-                for cot in self._ch.cot_bat_buoc("so_gia"):
-                    if cot in bang.columns:
-                        so_sai += _doi_so(bang, cot, duong=True)
+            bo = self._bo_lam_sach[nguon]
+            bang = bo.ap_dung(nhom)
+            so_sai += bo.kieu_sai
+            so_danh_muc += bo.danh_muc_chuan_hoa
             cac_bang.append(bang)
 
         sau = (
@@ -604,7 +588,6 @@ class QuyTrinhLamSach:
         cac_cot_so = (
             self._ch.cot_bat_buoc("so_gbd")
             + self._ch.cot_bat_buoc("so_who")
-            + self._ch.cot_bat_buoc("so_gia")
         )
         for cot in dict.fromkeys(cac_cot_so):
             if cot in sau.columns:
