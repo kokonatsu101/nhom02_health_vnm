@@ -1,5 +1,7 @@
 """Kiem thu lam sach day du va nhan dien trung sau chuan hoa."""
 
+from importlib import import_module
+
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
@@ -15,11 +17,10 @@ def test_lam_sach_thuong(api, bang_lam_sach):
 
 
 def test_lam_sach_giu_nam_va_nhom_tuoi(api, bang_lam_sach):
-    """Giu nam va nhom tuoi ngoai pham vi nghien cuu."""
+    """Giu du lieu ngoai pham vi nghien cuu."""
     ket = api.lam_sach(bang_lam_sach)
 
     assert {1990, 1995}.issubset(set(ket["nam"]))
-
     gbd = ket.loc[ket["nguon"].eq("gbd")]
     assert "<5 years" in set(gbd["nhom_tuoi"])
     assert "Number" in set(gbd["loai_chi_so"])
@@ -58,9 +59,7 @@ def test_lam_sach_chuan_hoa_danh_muc(api, bang_lam_sach):
 def test_lam_sach_khong_sua_dau_vao(api, bang_lam_sach):
     """Bang dau vao khong bi thay doi."""
     truoc = bang_lam_sach.copy(deep=True)
-
     api.lam_sach(bang_lam_sach)
-
     assert_frame_equal(truoc, bang_lam_sach)
 
 
@@ -78,18 +77,16 @@ def test_lam_sach_khong_ghi_tep(
     tmp_path,
     monkeypatch,
 ):
-    """Khong xuat CSV va khong tao tep trong thu muc lam viec."""
+    """Ham lam sach khong ghi CSV hoac tao tep trong thu muc chay."""
     def cam_ghi(*args, **kwargs):
-        pytest.fail("lam_sach khong duoc ghi CSV.")
+        pytest.fail("lam_sach khong duoc ghi CSV")
 
     noi_chay = tmp_path / "noi_chay"
     noi_chay.mkdir()
-
     monkeypatch.chdir(noi_chay)
     monkeypatch.setattr(pd.DataFrame, "to_csv", cam_ghi)
 
     api.lam_sach(bang_lam_sach)
-
     assert list(noi_chay.iterdir()) == []
 
 
@@ -114,8 +111,17 @@ def test_lam_sach_cot_nam_toan_thieu(api, loi, bang_lam_sach):
         api.lam_sach(bang)
 
 
+def test_lam_sach_nguon_khong_hop_le(api, loi, bang_lam_sach):
+    """Nguon khong duoc ho tro phai bao loi."""
+    bang = bang_lam_sach.copy()
+    bang.loc[bang.index[0], "nguon"] = "nguon_khong_co"
+
+    with pytest.raises(loi.LoiDuAn):
+        api.lam_sach(bang)
+
+
 def test_thong_ke_lam_sach_dung_bon_khoa(api, bang_lam_sach):
-    """Thong ke co dung bon khoa va gia tri nguyen khong am."""
+    """Thong ke co dung bon khoa va so nguyen khong am."""
     sau = api.lam_sach(bang_lam_sach)
     ket = api.thong_ke_lam_sach(bang_lam_sach, sau)
 
@@ -129,7 +135,7 @@ def test_thong_ke_lam_sach_dung_bon_khoa(api, bang_lam_sach):
 
 
 def test_thong_ke_lam_sach_bat_bien_tep_mau(api, bang_lam_sach):
-    """Doi chieu bon thong ke voi dap an tinh tay cua tep mau."""
+    """Giu dap an tinh tay cua tep mau, khong tu sua de test qua."""
     sau = api.lam_sach(bang_lam_sach)
 
     assert api.thong_ke_lam_sach(bang_lam_sach, sau) == {
@@ -157,7 +163,7 @@ def test_thong_ke_lam_sach_sau_khong_khop(
     loi,
     bang_lam_sach,
 ):
-    """Khong tra thong ke nhu binh thuong cho bang sau bi cat bot."""
+    """Khong tra thong ke cho bang sau bi cat bot."""
     sau = api.lam_sach(bang_lam_sach)
 
     with pytest.raises(loi.LoiDuAn):
@@ -165,16 +171,13 @@ def test_thong_ke_lam_sach_sau_khong_khop(
 
 
 def test_lam_sach_trung_khac_hoa_thuong(api, bang_lam_sach):
-    """Nhan dien ban sao chi khac cach viet danh muc."""
+    """Nhan dien ban sao khac cach viet cac danh muc duoc phep."""
     them = bang_lam_sach.iloc[[0]].copy()
     them["gioi_tinh"] = "male"
     them["nhom_benh"] = "ALL CAUSES"
     them["nhom_tuoi"] = "<5 YEARS"
 
-    truoc = pd.concat(
-        [bang_lam_sach, them],
-        ignore_index=True,
-    )
+    truoc = pd.concat([bang_lam_sach, them], ignore_index=True)
     sau = api.lam_sach(truoc)
 
     assert len(sau) == 4
@@ -188,10 +191,7 @@ def test_lam_sach_khac_nam_khong_la_trung(api, bang_lam_sach):
     them["gioi_tinh"] = "male"
     them["nhom_benh"] = "ALL CAUSES"
 
-    truoc = pd.concat(
-        [bang_lam_sach, them],
-        ignore_index=True,
-    )
+    truoc = pd.concat([bang_lam_sach, them], ignore_index=True)
     sau = api.lam_sach(truoc)
 
     assert len(sau) == 5
@@ -204,10 +204,7 @@ def test_lam_sach_khac_gia_tri_khong_la_trung(api, bang_lam_sach):
     them["gia_tri_gbd"] = "999"
     them["gioi_tinh"] = "male"
 
-    truoc = pd.concat(
-        [bang_lam_sach, them],
-        ignore_index=True,
-    )
+    truoc = pd.concat([bang_lam_sach, them], ignore_index=True)
     sau = api.lam_sach(truoc)
 
     assert len(sau) == 5
@@ -215,3 +212,89 @@ def test_lam_sach_khac_gia_tri_khong_la_trung(api, bang_lam_sach):
         sau["nguon"].eq("gbd"),
         "gia_tri_gbd",
     ].tolist()
+
+
+def test_khong_casefold_ma_chi_so_who(api, bang_lam_sach):
+    """Ma chi so la dinh danh, khong tu xem khac hoa thuong la trung."""
+    mau = bang_lam_sach.loc[
+        bang_lam_sach["nguon"].eq("who")
+    ].iloc[[0]].copy()
+
+    a = mau.copy()
+    b = mau.copy()
+    a["ma_chi_so_who"] = "Test_Code"
+    b["ma_chi_so_who"] = "test_code"
+
+    ket = api.lam_sach(pd.concat([a, b], ignore_index=True))
+
+    assert len(ket) == 2
+    assert set(ket["ma_chi_so_who"]) == {"Test_Code", "test_code"}
+
+
+def test_khong_casefold_url(api, bang_lam_sach):
+    """Khong gop hai URL co duong dan khac hoa thuong."""
+    mau = bang_lam_sach.loc[
+        bang_lam_sach["nguon"].eq("who")
+    ].iloc[[0]].copy()
+
+    a = mau.copy()
+    b = mau.copy()
+    a["duong_dan_chi_so"] = "https://example.org/Data/ABC"
+    b["duong_dan_chi_so"] = "https://example.org/data/abc"
+
+    ket = api.lam_sach(pd.concat([a, b], ignore_index=True))
+
+    assert len(ket) == 2
+    assert set(ket["duong_dan_chi_so"]) == {
+        "https://example.org/Data/ABC",
+        "https://example.org/data/abc",
+    }
+
+
+def test_lam_sach_nguon_khong_tao_truc_tiep(cau_hinh_mau):
+    """Lop truu tuong khong duoc tao doi tuong truc tiep."""
+    module = import_module("chi_tieu_y_te.lam_sach")
+
+    with pytest.raises(TypeError):
+        module.LamSachNguon(cau_hinh_mau)
+
+
+def test_lam_sach_nguon_hai_lop_ke_thua(
+    cau_hinh_mau,
+    bang_lam_sach,
+):
+    """Hai lop con dung chung ap_dung va khong sua dau vao."""
+    module = import_module("chi_tieu_y_te.lam_sach")
+
+    for lop, ten in (
+        (module.LamSachGBD, "gbd"),
+        (module.LamSachWHO, "who"),
+    ):
+        assert issubclass(lop, module.LamSachNguon)
+        assert lop.ap_dung is module.LamSachNguon.ap_dung
+
+        bo = lop(cau_hinh_mau)
+        assert isinstance(bo, module.LamSachNguon)
+        assert bo.TEN_NGUON == ten
+
+        nhom = bang_lam_sach.loc[bang_lam_sach["nguon"].eq(ten)]
+        truoc = nhom.copy(deep=True)
+        ket = bo.ap_dung(nhom)
+
+        assert_frame_equal(truoc, nhom)
+        assert ket.index.equals(nhom.index)
+        assert isinstance(bo.kieu_sai, int)
+        assert isinstance(bo.danh_muc_chuan_hoa, int)
+
+
+def test_thong_ke_lam_sach_dem_kieu_sai(api, bang_lam_sach):
+    """Mot o gia tri GBD khong doc duoc thanh so tinh la mot o kieu sai."""
+    them = bang_lam_sach.loc[bang_lam_sach["nguon"].eq("gbd")].iloc[[0]].copy()
+    them["nam"] = "2010"
+    them["gia_tri_gbd"] = "abc"
+    bang = pd.concat([bang_lam_sach, them], ignore_index=True)
+
+    sau = api.lam_sach(bang)
+    ket = api.thong_ke_lam_sach(bang, sau)
+
+    assert ket["kieu_sai"] == 1
