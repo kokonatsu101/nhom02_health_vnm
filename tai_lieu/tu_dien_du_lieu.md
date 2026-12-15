@@ -2,14 +2,11 @@
 
 **Nhóm 02 — Chi y tế công, tuổi thọ và gánh nặng bệnh tật tại Việt Nam, 2000–2023.**
 
-Tài liệu mô tả nguồn, bảng sau nạp, bảng sạch, bảng nghiên cứu,
-các biến dẫn xuất và kết quả đầu ra.
+Tài liệu mô tả nguồn, bảng sau nạp, bảng sạch, bảng nghiên cứu, các biến dẫn xuất và kết quả đầu ra.
 
-Đường dẫn, ánh xạ cột, danh mục và điều kiện chọn chủ yếu lấy từ
-`cau_hinh.yaml`. Tên biến dẫn xuất được định nghĩa trong mã phân tích.
+Đường dẫn, ánh xạ cột, danh mục và điều kiện chọn chủ yếu lấy từ `cau_hinh.yaml`. Tên biến dẫn xuất được định nghĩa trong mã phân tích.
 
-Các số liệu quy mô và chất lượng là mốc nhóm đã ghi nhận.
-Khi dữ liệu hoặc cấu hình thay đổi, cần cập nhật theo lần chạy cuối.
+Các số liệu quy mô và chất lượng là mốc nhóm đã ghi nhận. Khi dữ liệu hoặc cấu hình thay đổi, cần cập nhật theo lần chạy cuối.
 
 ## 1. Nguồn dữ liệu
 
@@ -17,7 +14,6 @@ Khi dữ liệu hoặc cấu hình thay đổi, cần cập nhật theo lần ch
 |---|---|---|---|---:|---:|---|
 | `gbd` | `data/raw/IHME-GBD_2023_DATA-5f64631d-1.csv` | IHME, GBD 2023 | DALY Việt Nam theo giới, tuổi, nguyên nhân và loại chỉ số | 17.544 | 18 | 1990–2023 |
 | `who` | `data/raw/health_indicators_vnm.csv` | WHO GHO | Chỉ tiêu sức khỏe và chi tiêu y tế Việt Nam | 33.887 | 17 | 1961–2030 |
-| `chi_so_gia` | `data/external/chi_so_gia.csv` | Nguồn cần xác định nếu sử dụng | Chỉ số giá theo năm | Chưa có tệp | 2 cột chuẩn | Chưa áp dụng |
 
 Thông tin đã ghi nhận:
 - GBD: khoảng 3,4 MB, 34 năm, 22 nhóm tuổi, 4 nhóm nguyên nhân.
@@ -66,7 +62,7 @@ sang một dtype cố định.
 
 | Cột | Kiểu/miền | Ý nghĩa |
 |---|---|---|
-| `nguon` | Chuỗi: `gbd`, `who`, `chi_so_gia` | Nguồn bản ghi; tên dành riêng |
+| `nguon` | Chuỗi: `gbd`, `who` | Nguồn bản ghi; tên dành riêng |
 | `nam` | `Int64`, có thể thiếu, 1–9999 | Năm sau chuyển kiểu, chưa giới hạn nghiên cứu ở bước làm sạch |
 | `nam_goc_nguon` | Theo đầu vào | Năm trước chuyển kiểu |
 | `gioi_tinh` | Chuỗi, có thể thiếu | Nhãn chuẩn `nam`, `nu`, `chung`; nhãn chưa có quy tắc có thể được giữ |
@@ -141,21 +137,10 @@ loại khoảng trắng trong biểu diễn số rồi chuyển số.
 `Yes`, `No`, `10 to 50` không được tự biến thành giá trị trung bình.
 Nếu chưa đọc được số, Value và bản ghi vẫn được giữ.
 
-## 6. Chỉ số giá tùy chọn
+## 6. Đơn vị giá của chi tiêu
 
-| Cột | Kiểu sau xử lý | Ý nghĩa |
-|---|---|---|
-| `nam` | `Int64`, có thể thiếu | Năm |
-| `chi_so_gia` | Số thực > 0 hoặc thiếu | Chỉ số giá |
-| `chi_so_gia_goc` | Theo đầu vào | Giá trị trước chuyển số |
-
-Nguồn này chưa có trong mốc dữ liệu hiện tại.
-`dieu_chinh_gia: false` nên dùng giá hiện hành.
-
-Trước khi bật điều chỉnh giá phải kiểm tra nguồn chỉ số,
-năm gốc, đơn vị tiền tệ và tính phù hợp với chuỗi USD.
-Kiểm thử đúng công thức chưa tự chứng minh phương pháp quy đổi
-phù hợp về kinh tế học.
+Nhóm không dùng bảng chỉ số giá. Chi y tế công dùng US$ giá hiện hành,
+chưa khử lạm phát.
 
 ## 7. Các cột giữ giá trị trước chuyển kiểu
 
@@ -166,7 +151,6 @@ phù hợp về kinh tế học.
 - `gia_tri_so_who_goc`
 - `can_duoi_who_goc`
 - `can_tren_who_goc`
-- `chi_so_gia_goc`, nếu có nguồn giá.
 
 Các cột này giữ giá trị trước bước chuyển kiểu tương ứng,
 không thay thế CSV gốc.
@@ -343,7 +327,6 @@ không phải yêu cầu DataFrame vật lý có đúng thứ tự sáu cột đ
 | `daly_chuan_hoa_tuoi` | DALY/100.000 dân | Năm–giới–nguyên nhân |
 | `tuoi_tho_khoe_manh` | Năm | Năm–giới; tùy chọn |
 | `chi_y_te_binh_quan_usd` | US$/người | Năm; tùy chọn |
-| `chi_so_gia` | Chỉ số | Năm; tùy chọn |
 
 Các lần lặp tuổi thọ/chi tiêu do ghép nhóm bệnh không phải
 quan sát mới. Tổng hợp DALY không theo nguyên nhân chỉ dùng `tat_ca`.
@@ -358,14 +341,10 @@ quan sát mới. Tổng hợp DALY không theo nguyên nhân chỉ dùng `tat_ca
 | `tuoi_tho` | Mức tuổi thọ hiện tại |
 | `chi_y_te_cong_binh_quan_usd` | Mức chi giá hiện hành |
 | `daly_chuan_hoa_tuoi_tat_ca` | DALY tổng |
-| `chi_y_te_cong_thuc` | Chi sau điều chỉnh; thiếu khi không điều chỉnh |
 | `chi_y_te_cong_phan_tich` | Chuỗi chi thực sự dùng phân tích |
-| `chi_y_te_da_quy_ve_gia_co_dinh` | Cờ điều chỉnh giá |
 | `thay_doi_tuoi_tho` | Tuổi thọ t trừ t−1, đơn vị năm |
 | `thay_doi_daly_chuan_hoa` | DALY tổng t trừ t−1, DALY/100.000 dân |
-| `thay_doi_chi_y_te_cong_thuc` | Sai phân chuỗi chi sau điều chỉnh |
 | `thay_doi_chi_y_te_cong_phan_tich` | Sai phân chuỗi chi phân tích |
-| `ty_le_thay_doi_chi_y_te_cong_thuc` | Sai phân chia mức chi thực năm trước |
 | `ty_le_thay_doi_chi_y_te_cong_phan_tich` | Sai phân chia mức chi phân tích năm trước |
 
 Chỉ giữ sai phân của hai năm liên tiếp.
@@ -505,8 +484,8 @@ Hình không chứa kết luận, hệ số tương quan hay diễn giải nguy�
 | Khóa | Ý nghĩa |
 |---|---|
 | `so_dong_bang_nghien_cuu` | Số dòng bảng nghiên cứu |
-| `chi_y_te_da_quy_ve_gia_co_dinh` | Có điều chỉnh giá |
-| `co_so_gia_chi_y_te` | `gia_hien_hanh` hoặc `gia_co_dinh` |
+| `chi_y_te_da_quy_ve_gia_co_dinh` | Luôn `false` (không điều chỉnh giá) |
+| `co_so_gia_chi_y_te` | Luôn `gia_hien_hanh` |
 | `phan_vi_tang_it` | Phân vị tuổi thọ |
 | `phan_vi_nguong` | Bí danh cũ của phân vị tuổi thọ |
 | `phan_vi_giam_it` | Phân vị mức giảm DALY |
