@@ -177,11 +177,7 @@ class NapDuLieuBase(ABC):
             "[nap %s] tep=%s; vao=%d; ra=%d; loai=0; "
             "giu day du cot va pham vi du lieu",
             self.TEN_NGUON,
-<<<<<<< Updated upstream
-            self.duong_dan,
-=======
             self._ch.duong_dan_tuong_doi(self.duong_dan),
->>>>>>> Stashed changes
             len(bang),
             len(ket),
         )
@@ -189,15 +185,11 @@ class NapDuLieuBase(ABC):
 
     @abstractmethod
     def nap(self) -> pd.DataFrame:
-<<<<<<< Updated upstream
-        """Doc nguon va tra ve bang co cot nguon, khong ghi tep."""
-=======
         """Doc nguon va tra ve bang co cot nguon, khong ghi tep.
 
         Tra ve:
             Toan bo ban ghi cua nguon, them cot nguon.
         """
->>>>>>> Stashed changes
 
     def __repr__(self) -> str:
         """Bieu dien ngan gon bo nap."""
@@ -264,25 +256,6 @@ class NapWHOCSV(NapDuLieuBase):
         return self._gan_nguon(bang)
 
 
-class NapChiSoGiaCSV(NapDuLieuBase):
-    """Nap bang chi so gia neu nguon nay duoc cung cap."""
-
-    TEN_NGUON = "chi_so_gia"
-
-    def nap(self) -> pd.DataFrame:
-        """Doc chi so gia, chua doi so hoac loai nam sai.
-
-        Ten cot duoc doi theo doi_ten_cot.chi_so_gia.
-        Neu anh xa rong, tep phai da co cac cot chuan trong
-        cot.chi_so_gia, vi du nam va chi_so_gia.
-
-        Tra ve:
-            Toan bo ban ghi chi so gia co cot nguon.
-        """
-        bang = self._doc_va_doi_ten()
-        return self._gan_nguon(bang)
-
-
 class GhepNguon:
     """Chua cac bo nap va noi ban ghi nguon theo chieu doc.
 
@@ -296,7 +269,6 @@ class GhepNguon:
     CAC_BO_NAP: ClassVar[dict[str, type[NapDuLieuBase]]] = {
         "gbd": NapGBDCSV,
         "who": NapWHOCSV,
-        "chi_so_gia": NapChiSoGiaCSV,
     }
 
     def __init__(self, cac_bo_nap: list[NapDuLieuBase]) -> None:
@@ -339,15 +311,12 @@ class GhepNguon:
         Quy tac duong dan:
             Nguon nam trong raw cua cau hinh duoc tim theo cung
             duong dan con trong thu muc duong_dan truyen vao.
-            Nguon ngoai raw, vi du chi so gia trong external,
+            Nguon ngoai raw, vi du trong external,
             van dung duong dan khai bao trong cau hinh.
 
-<<<<<<< Updated upstream
-=======
         Tra ve:
             Doi tuong GhepNguon chua mot bo nap cho moi nguon co tep.
 
->>>>>>> Stashed changes
         Ngoai le:
             CauHinhError: khi nguon hoac loai tep chua duoc ho tro.
             NguonDuLieuError: khi thu muc raw hoac nguon bat buoc
@@ -400,11 +369,7 @@ class GhepNguon:
                 NHAT_KY.warning(
                     "[nap] bo qua nguon tuy chon %s vi khong co tep: %s",
                     ten,
-<<<<<<< Updated upstream
-                    tep,
-=======
                     ch.duong_dan_tuong_doi(tep),
->>>>>>> Stashed changes
                 )
                 continue
 
@@ -414,8 +379,6 @@ class GhepNguon:
 
         return cls(cac_bo_nap)
 
-<<<<<<< Updated upstream
-=======
     @classmethod
     def tu_tep(
         cls,
@@ -471,7 +434,6 @@ class GhepNguon:
             tep=tep,
         )
 
->>>>>>> Stashed changes
     def ghep(self) -> pd.DataFrame:
         """Nap cac nguon va noi ban ghi, khong ghep theo khoa nghien cuu.
 
@@ -546,13 +508,8 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     """Nap day du cac nguon va tra ve bang ban ghi co cot nguon.
 
     Tham so:
-<<<<<<< Updated upstream
-        duong_dan: thu muc raw; ten tep va cac nguon bo sung
-            lay tu cau hinh hien hanh.
-=======
         duong_dan: thu muc raw (nap moi nguon khai bao trong cau hinh)
             hoac mot tep CSV (nguon nhan dien theo ten cot).
->>>>>>> Stashed changes
 
     Tra ve:
         DataFrame noi cac ban ghi GBD, WHO va chi so gia neu co.
@@ -566,9 +523,6 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
         CotRongError: khi cot bat buoc toan gia tri thieu.
         LoiDuAn: khi cau truc bang khong hop le.
     """
-<<<<<<< Updated upstream
-=======
     if Path(duong_dan).suffix.lower() == ".csv":
         return GhepNguon.tu_tep(duong_dan).ghep()
->>>>>>> Stashed changes
     return GhepNguon.tu_thu_muc(duong_dan).ghep()
