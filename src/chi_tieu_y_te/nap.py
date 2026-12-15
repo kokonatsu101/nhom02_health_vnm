@@ -198,6 +198,39 @@ class NapDuLieuBase(ABC):
             f"(duong_dan={str(self.duong_dan)!r})"
         )
 
+    def _doc(self, ten_nguon: str) -> pd.DataFrame:
+        if not self.duong_dan.is_file():
+            raise NguonDuLieuError("Khong tim thay tep nguon.", tep=self.duong_dan)
+
+        try:
+            bang = pd.read_csv(
+                self.duong_dan,
+                encoding="utf-8-sig",
+                dtype="string",
+                keep_default_na=False,
+                low_memory=False,
+            )
+        except pd.errors.EmptyDataError as loi:
+            raise BangRongError(tep=self.duong_dan) from loi
+        except (OSError, UnicodeError, pd.errors.ParserError) as loi:
+            raise NguonDuLieuError(
+                f"Khong doc duoc CSV: {loi}", tep=self.duong_dan
+            ) from loi
+
+        if bang.empty:
+            raise BangRongError(tep=self.duong_dan)
+
+        bang.columns = bang.columns.str.strip()
+        bang = bang.rename(columns=self.cau_hinh.doi_ten_cot(ten_nguon))
+
+        if bang.columns.duplicated().any():
+            raise NguonDuLieuError(
+                "Ten cot trung sau khi doi ten.", tep=self.duong_dan
+            )
+        if "nguon" in bang.columns:
+            raise NguonDuLieuError(
+                "Cot nguon duoc danh rieng cho chuong trinh.", tep=self.duong_dan
+            )
 
 class NapGBDCSV(NapDuLieuBase):
     """Nap toan bo GBD, giu ca cot hang va moi nhom tuoi/loai chi so."""
