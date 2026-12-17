@@ -209,7 +209,7 @@ chuan_hoa_danh_muc:
     Non-communicable diseases: khong_lay
     Injuries: chan_thuong
 
-gia_tri_thieu: ["", ". . .", "...", "n/a", "N/A", "NA", "-"]
+gia_tri_thieu: ["", ". . .", "...", "n/a", "N/A", "NA", "-", "—"]
 
 phan_tich:
   bang:

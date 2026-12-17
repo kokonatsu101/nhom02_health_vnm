@@ -34,7 +34,7 @@ CSV nguồn không được chương trình sửa.
 | Mức | Vị trí | Quy mô tham chiếu | Cách tạo |
 |---|---|---|---|
 | Bảng sau nạp | `data/interim/du_lieu_tho.csv` | 51.431 × 35 | `nap_du_lieu()` tạo bảng, `chay.py` ghi |
-| Bảng sạch | `data/processed/du_lieu_sach.csv` | 50.804 × 42 | `lam_sach()` tạo bảng, `chay.py` ghi |
+| Bảng sạch | `data/processed/du_lieu_sach.csv` | 50.794 × 42 | `lam_sach()` tạo bảng, `chay.py` ghi |
 | Bảng nghiên cứu | Trong bộ nhớ | 288 × 8 | `ChuanBiPhanTich.tao()` |
 | Bảng tổng hợp | `ket_qua/bang/` | 12 và 72 dòng | `tong_hop()`, điều phối ghi |
 | Biểu đồ | `ket_qua/hinh/` | 5 PNG | `ve_bieu_do()` |
@@ -109,7 +109,7 @@ Các cột hằng được giữ trong bản nạp hiện tại.
 | Cột chuẩn | Cột gốc | Kiểu logic | Ý nghĩa |
 |---|---|---|---|
 | `ma_chi_so_who` | `GHO (CODE)` | Chuỗi định danh | Mã chỉ tiêu |
-| `ten_chi_so_who` | `GHO (DISPLAY)` | Chuỗi | Tên chỉ tiêu |
+| `ten_chi_so_who` | `GHO (DISPLAY)` | Chuỗi | Tên chỉ tiêu (bảng sạch đã rút gọn khoảng trắng thừa) |
 | `duong_dan_chi_so` | `GHO (URL)` | URL | Trang metadata |
 | `nam` | `YEAR (DISPLAY)` | Năm được chuyển `Int64` | Năm dùng xử lý |
 | `nam_bat_dau` | `STARTYEAR` | Metadata năm | Đầu kỳ báo cáo |
@@ -176,10 +176,10 @@ Mẫu số của tỷ lệ trong bảng là số dòng của chính nguồn.
 | WHO | `can_duoi_who` | 16.718 | 49,33% |
 | WHO | `can_tren_who` | 16.718 | 49,33% |
 | WHO | `gia_tri_so_who` | 2.762 | 8,15% |
-| WHO | `ten_chieu` | 2.639 | 7,79% |
+| WHO | `ten_chieu` | 2.596 | 7,66% |
 | WHO | `loai_chieu` | 2.596 | 7,66% |
 | WHO | `ma_chieu` | 2.596 | 7,66% |
-| WHO | `gia_tri_chuoi_who` | 189 | 0,56% |
+| WHO | `gia_tri_chuoi_who` | 439 | 1,30% |
 | GBD | Các cột nguồn | 0 | 0% |
 
 Nguyên nhân thiếu cần đối chiếu từng chỉ tiêu và metadata.
@@ -193,19 +193,21 @@ Khả năng bổ sung phải kiểm tra đồng thời Numeric và Value.
 | Dấu hiệu | GBD | WHO |
 |---|---:|---:|
 | Bản sao thừa nguyên bản | 0 | 627 |
+| Bản sao thừa sau cắt khoảng trắng và nhận diện ký hiệu thiếu | 0 | 637 |
 | Bản sao thừa thêm sau chuẩn hóa danh mục | 0 | 0 |
 | Ô số/năm không hợp lệ theo quy tắc đang kiểm tra | 0 | 0 |
 
-627 bản sao tương ứng khoảng 1,85% WHO và 1,22% toàn bộ dữ liệu.
+637 bản sao bị loại tương ứng khoảng 1,88% WHO và 1,24% toàn bộ dữ liệu;
+10 bản sao thêm là các dòng chỉ khác nhau ở ô trống và dấu `—`.
 
 Có thao tác đổi nhãn liên nguồn không tự chứng minh nguồn sai danh mục.
 
 Ba loại khuyết tật đã xử lý, theo thống kê làm sạch ở mục bốn bộ đếm:
-giá trị thiếu (27.807 ô), bản ghi trùng (627 dòng) và danh mục chưa
-thống nhất giữa hai nguồn (56.699 ô, ví dụ `SEX_MLE` và `Male` cùng
+giá trị thiếu (27.807 ô), bản ghi trùng (637 dòng) và danh mục chưa
+thống nhất giữa hai nguồn (59.027 ô, ví dụ `SEX_MLE` và `Male` cùng
 thành `nam`). Kiểu dữ liệu sai có quy tắc kiểm tra nhưng mốc hiện tại
-ghi nhận 0 ô. Khoảng trắng thừa trong tên chỉ tiêu WHO mới được
-ghi nhận ở khảo sát, chưa được sửa trong bảng sạch.
+ghi nhận 0 ô. Khoảng trắng thừa trong tên chỉ tiêu WHO (2.403 ô ở
+bảng thô) được rút gọn trong bảng sạch và tính vào `danh_muc_chuan_hoa`.
 
 ## 9. Chuẩn hóa và phạm vi nghiên cứu
 
@@ -283,19 +285,19 @@ chưa đủ chắc chắn.
 - Chưa tự sửa toàn bộ chuỗi nghi mã hóa.
 
 Ký hiệu thiếu hiện tại:
-`""`, `. . .`, `...`, `n/a`, `N/A`, `NA`, `-`.
+`""`, `. . .`, `...`, `n/a`, `N/A`, `NA`, `-`, `—`.
 
-Dấu `—` và dạng mã hóa lỗi của dấu này chưa được mặc định
-xử lý như NA nếu không có trong cấu hình.
+Dấu gạch dài `—` (255 ô ở Value) được xử lý như NA; dấu này khác
+dấu gạch nối `-`. Khảo sát không phát hiện chuỗi nghi lỗi mã hóa.
 
 ### Bốn bộ đếm
 
 | Khóa | Giá trị tham chiếu | Đơn vị | Ý nghĩa |
 |---|---:|---|---|
 | `gia_tri_thieu` | 27.807 | Ô | Thiếu theo các cột và dòng được chính sách đếm |
-| `ban_ghi_trung` | 627 | Dòng | Bản sao thừa bị loại |
+| `ban_ghi_trung` | 637 | Dòng | Bản sao thừa bị loại |
 | `kieu_sai` | 0 | Ô | Không chuyển được hợp lệ hoặc vi phạm điều kiện dấu |
-| `danh_muc_chuan_hoa` | 56.699 | Ô | Ô bị đổi hoặc bổ sung trong các bước được đếm |
+| `danh_muc_chuan_hoa` | 59.027 | Ô | Ô bị đổi hoặc bổ sung trong các bước được đếm (gồm 2.328 ô tên chỉ tiêu WHO được rút gọn khoảng trắng) |
 
 `gia_tri_thieu` được ghi nhận sau loại bản sao, trước chuyển số/bổ sung:
 - GBD: năm, giới, nhóm bệnh và các cột số.

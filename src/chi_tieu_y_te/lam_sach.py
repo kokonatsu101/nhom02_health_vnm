@@ -423,6 +423,7 @@ class LamSachWHO(LamSachNguon):
     def _xu_ly(self, ket: pd.DataFrame) -> pd.DataFrame:
         """Chuan hoa gia tri loc, suy gioi_tinh tu ma_chieu, chuyen cot so
 
+        Ten chi tieu WHO duoc rut gon khoang trang thua
         Gioi tinh chi duoc dien cho dong co loai_chieu bang loai_chieu_gioi
         gia_tri_so_who thieu thi bo sung tu gia_tri_chuoi_who, khong noi suy
 
@@ -442,6 +443,12 @@ class LamSachWHO(LamSachNguon):
                 self.danh_muc_chuan_hoa += _dem_doi(ket[cot], moi)
                 ket[cot] = moi
 
+        # Ten chi tieu WHO co khoang trang thua o giua (vd hai dau cach):
+        # rut gon tren bang that va dem vao danh_muc_chuan_hoa
+        if "ten_chi_so_who" in ket.columns:
+            moi = _rut_gon_nhan(ket["ten_chi_so_who"])
+            self.danh_muc_chuan_hoa += _dem_doi(ket["ten_chi_so_who"], moi)
+            ket["ten_chi_so_who"] = moi
         if "gioi_tinh" not in ket.columns:
             ket["gioi_tinh"] = pd.NA
 

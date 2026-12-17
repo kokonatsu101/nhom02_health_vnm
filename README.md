@@ -71,7 +71,7 @@ phiên bản và phạm vi dữ liệu.
 | Mức dữ liệu | Quy mô đã ghi nhận | Vai trò |
 |---|---:|---|
 | Bảng sau nạp | 51.431 dòng × 35 cột | Nối toàn bộ bản ghi GBD và WHO, thêm cột `nguon` |
-| Bảng sạch | 50.804 dòng × 42 cột | Chuẩn hóa, xử lý số và loại bản sao; giữ phạm vi nguồn |
+| Bảng sạch | 50.794 dòng × 42 cột | Chuẩn hóa, xử lý số và loại bản sao; giữ phạm vi nguồn |
 | Bảng nghiên cứu | 288 dòng × 8 cột | Chọn 24 năm × 3 giới × 4 nhóm nguyên nhân rồi ghép chỉ tiêu trong bộ nhớ |
 
 Bảng nghiên cứu có thể chứa `chung` để tổng hợp, trong khi
@@ -337,24 +337,25 @@ Các hàm được xuất qua `__init__.py` và là lớp vỏ gọi đối tư�
 
 ## Quyet dinh lam sach du lieu
 
-Mốc dữ liệu đã ghi nhận: 51.431 dòng đầu vào, 50.804 dòng sạch;
-627 bản sao thừa bị loại, khoảng 1,22% toàn bộ dữ liệu
-hoặc 1,85% số dòng WHO.
+Mốc dữ liệu đã ghi nhận: 51.431 dòng đầu vào, 50.794 dòng sạch;
+637 bản sao thừa bị loại, khoảng 1,24% toàn bộ dữ liệu
+hoặc 1,88% số dòng WHO (627 dòng trùng nguyên bản, thêm 10 dòng
+chỉ khác nhau ở ô trống và dấu `—`).
 
 | Tình huống và bằng chứng | Cách xử lý | Lý do |
 |---|---|---|
-| 627 bản sao thừa thuộc WHO | So sánh toàn bộ bản ghi sau chuẩn hóa được phép, giữ bản đầu. | Tránh đếm lặp. |
-| Ô rỗng và ký hiệu trong `gia_tri_thieu` | Cắt khoảng trắng và chuyển ký hiệu được khai báo thành thiếu. | Thống nhất cách biểu diễn. |
+| 637 bản sao thừa thuộc WHO | So sánh toàn bộ bản ghi sau chuẩn hóa được phép, giữ bản đầu. | Tránh đếm lặp. |
+| Ô rỗng và ký hiệu trong `gia_tri_thieu` (kể cả dấu `—`, 255 ô ở Value) | Cắt khoảng trắng và chuyển ký hiệu được khai báo thành thiếu. | Thống nhất cách biểu diễn. |
 | Numeric WHO có 2.762 ô thiếu, khoảng 8,15% WHO | Ưu tiên Numeric; thử đọc số từ Value khi trường số chưa dùng được. | Khôi phục thông tin nguồn, không coi toàn bộ 2.762 ô là đã điền. |
 | Value dạng chữ/khoảng hoặc chưa đọc được số | Giữ nội dung và bản ghi. | Không phải mọi chỉ tiêu là một số đơn. |
 | Hai cận WHO thiếu 16.718 ô mỗi cột | Giữ thiếu, không xóa hàng chỉ vì thiếu cận. | Giá trị chính vẫn có thể dùng. |
 | Số/năm không hợp lệ nếu phát hiện; mốc hiện tại ghi nhận 0 ô | Chuyển thành thiếu và giữ thông tin trước chuyển kiểu. | Không tự đoán số đo. |
-| 56.699 ô bị đổi/bổ sung khi chuẩn hóa | Ánh xạ giới, nhóm bệnh và nhãn đã biết; WHO chỉ suy giới khi chiều là SEX. | Thống nhất liên nguồn, không phải số lỗi của nhà cung cấp. |
+| 59.027 ô bị đổi/bổ sung khi chuẩn hóa | Ánh xạ giới, nhóm bệnh và nhãn đã biết; WHO chỉ suy giới khi chiều là SEX; rút gọn khoảng trắng thừa trong tên chỉ tiêu WHO (2.328 ô). | Thống nhất liên nguồn, không phải số lỗi của nhà cung cấp. |
 | Dữ liệu ngoài phạm vi nghiên cứu | Giữ trong bảng sạch; chọn ở phần phân tích. | Ngoài phạm vi không đồng nghĩa sai. |
 | Giá trị thiếu theo năm | Không điền mean, median, 0; không nội suy. | Tránh tạo thay đổi và ngưỡng giả. |
 | Chuỗi nghi mã hóa hoặc ký hiệu chưa khai báo | Gắn cờ khảo sát, chưa tự sửa toàn bộ. | Không khẳng định đã xử lý trường hợp code chưa hỗ trợ. |
 
-Dấu `—` chưa có trong danh sách ký hiệu thiếu hiện tại.
+Dấu `—` đã có trong danh sách ký hiệu thiếu.
 Không tự chuyển mã chỉ tiêu, URL hoặc Value thành chữ thường.
 
 ### Bốn thống kê làm sạch
@@ -362,9 +363,9 @@ Không tự chuyển mã chỉ tiêu, URL hoặc Value thành chữ thường.
 | Khóa | Giá trị tham chiếu | Đơn vị |
 |---|---:|---|
 | `gia_tri_thieu` | 27.807 | Ô theo chính sách đếm |
-| `ban_ghi_trung` | 627 | Dòng |
+| `ban_ghi_trung` | 637 | Dòng |
 | `kieu_sai` | 0 | Ô |
-| `danh_muc_chuan_hoa` | 56.699 | Ô |
+| `danh_muc_chuan_hoa` | 59.027 | Ô |
 
 Không cộng chúng thành tổng lỗi hoặc bốn phần của biểu đồ tròn.
 `gia_tri_thieu` không phải số ô đã điền.
@@ -372,10 +373,10 @@ Chuyển nhãn liên nguồn không tự chứng minh nguồn có lỗi danh m�
 
 Notebook cung cấp bằng chứng khảo sát, không chạy lại làm sạch.
 Ba loại khuyết tật đã xử lý, theo thống kê làm sạch ở bảng trên:
-giá trị thiếu (27.807 ô), bản ghi trùng (627 dòng) và danh mục chưa
-thống nhất giữa hai nguồn (56.699 ô, ví dụ `SEX_MLE` và `Male` cùng
-thành `nam`). Khoảng trắng thừa trong tên chỉ tiêu WHO mới được
-ghi nhận ở khảo sát, chưa được sửa trong bảng sạch.
+giá trị thiếu (27.807 ô), bản ghi trùng (637 dòng) và danh mục chưa
+thống nhất giữa hai nguồn (59.027 ô, ví dụ `SEX_MLE` và `Male` cùng
+thành `nam`). Khoảng trắng thừa trong tên chỉ tiêu WHO (2.403 ô ở
+bảng thô) được rút gọn trong bảng sạch.
 
 ## Ket qua chinh
 

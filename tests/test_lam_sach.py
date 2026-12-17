@@ -37,6 +37,37 @@ def test_lam_sach_giu_chi_so_dang_chu(api, bang_lam_sach):
     assert pd.isna(dong["gia_tri_so_who"])
 
 
+def test_lam_sach_gach_dai_la_thieu(api, bang_lam_sach):
+    """Dau gach dai trong Value duoc coi la thieu theo cau hinh."""
+    them = bang_lam_sach.iloc[[3]].copy()
+    them["nam"] = "1996"
+    them["gia_tri_chuoi_who"] = "—"
+
+    truoc = pd.concat([bang_lam_sach, them], ignore_index=True)
+    sau = api.lam_sach(truoc)
+    dong = sau.loc[
+        sau["ma_chi_so_who"].eq("CHI_SO_KHAC") & sau["nam"].eq(1996)
+    ].iloc[0]
+
+    assert pd.isna(dong["gia_tri_chuoi_who"])
+    assert pd.isna(dong["gia_tri_so_who"])
+
+
+def test_lam_sach_rut_gon_khoang_trang_ten_chi_so(api, bang_lam_sach):
+    """Rut gon khoang trang thua trong ten chi tieu WHO va dem vao thong ke."""
+    truoc = bang_lam_sach.copy()
+    truoc["ten_chi_so_who"] = pd.Series(pd.NA, index=truoc.index, dtype="string")
+    truoc.loc[truoc["nguon"].eq("who"), "ten_chi_so_who"] = "Life  expectancy   at birth"
+
+    sau = api.lam_sach(truoc)
+    ten = sau.loc[sau["nguon"].eq("who"), "ten_chi_so_who"]
+    assert ten.eq("Life expectancy at birth").all()
+
+    goc = api.thong_ke_lam_sach(bang_lam_sach, api.lam_sach(bang_lam_sach))
+    moi = api.thong_ke_lam_sach(truoc, sau)
+    assert moi["danh_muc_chuan_hoa"] == goc["danh_muc_chuan_hoa"] + 2
+
+
 def test_lam_sach_trich_so_tu_value(api, bang_lam_sach):
     """Lay gia tri trung tam tu Value khi Numeric thieu."""
     ket = api.lam_sach(bang_lam_sach)
