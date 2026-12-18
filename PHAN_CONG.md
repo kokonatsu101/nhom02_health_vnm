@@ -1,4 +1,4 @@
-Số commit tính trên nhánh `main` đến ngày 15/12/2026, không tính commit merge (`git shortlog -sn --no-merges main`).
+Số commit tính trên nhánh `main` đến ngày 18/12/2026, không tính commit merge (`git shortlog -sn --no-merges main`).
 
 | MSSV | Họ tên | Các mô-đun và lớp phụ trách | Số commit |
 |---|---|---|---|

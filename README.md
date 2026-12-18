@@ -91,9 +91,11 @@ theo cấu hình.
 ## Cach chay
 
 ### 1. Chuẩn bị dữ liệu
+Nhóm đã cập nhật 2 file CSV vào `data/raw/`, trong trường hợp file bị lỗi hay không mở được
+thì cách dưới đây sẽ hỗ trợ tải data về máy.
 
 Mở PowerShell tại thư mục gốc dự án.
-**Cách nhanh:** tải cả hai tệp CSV đúng phiên bản nhóm đã dùng tại
+Tải cả hai tệp CSV đúng phiên bản nhóm đã dùng tại
 https://drive.google.com/drive/folders/1ILnJkPtcwqSPiiCEIR1UbV91Vgd1c0IN
 rồi đặt vào `data/raw/` như sơ đồ bên dưới.
 
@@ -311,7 +313,7 @@ Ngoại trừ `chay.py`, các tệp mã ở bảng trên nằm trong
 `src/chi_tieu_y_te/`.
 
 Các quan hệ chính:
-- Ba bộ nạp kế thừa `NapDuLieuBase`.
+- Hai bộ nạp kế thừa `NapDuLieuBase`.
 - Hai bộ làm sạch kế thừa `LamSachNguon`.
 - `GhepNguon` chứa bộ nạp; `QuyTrinhLamSach` chứa bộ làm sạch.
 - `VeBieuDo` nhận và sử dụng `PhanTichChiYTe`.
@@ -355,7 +357,7 @@ chỉ khác nhau ở ô trống và dấu `—`).
 | Giá trị thiếu theo năm | Không điền mean, median, 0; không nội suy. | Tránh tạo thay đổi và ngưỡng giả. |
 | Chuỗi nghi mã hóa hoặc ký hiệu chưa khai báo | Gắn cờ khảo sát, chưa tự sửa toàn bộ. | Không khẳng định đã xử lý trường hợp code chưa hỗ trợ. |
 
-Dấu `—` đã có trong danh sách ký hiệu thiếu.
+Dấu `—` nằm trong danh sách ký hiệu thiếu.
 Không tự chuyển mã chỉ tiêu, URL hoặc Value thành chữ thường.
 
 ### Bốn thống kê làm sạch
